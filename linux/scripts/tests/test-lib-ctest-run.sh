@@ -51,6 +51,31 @@ lc_call out rc "${LIB}" 'ctest_run_main --timeout 0'
 t_assert_eq "ctest -C Debug ${FLAGS}" "$(lc_argv | grep -e '^ctest')" "0 sets none"
 lc_expect 1 "--timeout needs whole seconds, got: soon" "${LIB}" 'ctest_run_main --timeout soon'
 
+# _jobs <cores> <free MB> <call>: the -j that ctest gets on such a machine, or "none".
+_jobs() {
+  lc_reset
+  lc_call out rc "${LIB}" "source '${TESTS_DIR}/../01-core/parallelism.sh'; detect_available_cores() { echo $1; }; _mem_available_mb() { echo $2; }; $3"
+  lc_argv | sed -n 's/^ctest.* -j \([0-9]*\).*/\1/p' | grep . || echo none
+}
+t_case "--jobs auto fills the machine it runs on, by cores and by free memory"
+t_assert_eq "4" "$(_jobs 4 14000 'ctest_run_main --jobs auto')" "a runner"
+t_assert_eq "32" "$(_jobs 32 90000 'ctest_run_main --jobs auto')" "a workstation"
+t_assert_eq "5" "$(_jobs 32 10000 'ctest_run_main --jobs auto')" "2000 MB for each test"
+t_assert_eq "2" "$(_jobs 4 14000 'CTEST_RUN_TEST_THREADS=2 ctest_run_main --jobs auto')" "tests of two threads"
+t_assert_eq "1" "$(_jobs 4 14000 'CTEST_RUN_TEST_THREADS=8 ctest_run_main --jobs auto')" "a test wider than the machine still runs"
+t_assert_eq "4" "$(_jobs 32 14000 'CTEST_RUN_TEST_MB=3000 CTEST_RUN_DEFAULT_JOBS=auto ctest_run_main')" "a wrapper's default and a test's own peak"
+t_assert_eq "4" "$(_jobs 4 14000 'PARALLEL_JOBS=64 ctest_run_main --jobs auto')" "PARALLEL_JOBS counts compilers"
+
+t_case "without --jobs nothing changes, and a caller's own -j or --parallel wins"
+t_assert_eq "none" "$(_jobs 32 90000 'ctest_run_main')"
+t_assert_eq "3" "$(_jobs 32 90000 'CTEST_JOBS=7 ctest_run_main --jobs 3')"
+t_assert_eq "2" "$(_jobs 32 90000 'ctest_run_main --jobs auto -- -j 2')"
+for own in -j2 "--parallel 2" --parallel=2; do
+  t_assert_eq "none" "$(_jobs 32 90000 "ctest_run_main --jobs auto -- ${own}")" "${own}"
+done
+lc_expect 1 "--jobs needs a whole number or auto, got: many" "${LIB}" 'ctest_run_main --jobs many'
+lc_reset
+
 t_case "ctest's status is the function's, and a missing tree or unknown flag fails first"
 lc_fail ctest 8
 lc_call out rc "${LIB}" 'ctest_run_main'

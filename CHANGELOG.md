@@ -23,6 +23,12 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+## 2026-12-31 — The test runner fills the machine it runs on
+
+- `ctest-run.sh --jobs auto` picks the number of tests at a time from the cores and the free memory, so the same command is
+  fast on a 4-core runner and on a workstation ([quick-and-full-tests.md](docs/quick-and-full-tests.md#how-many-tests-run-at-once)).
+  Without the option nothing changes.
+
 ## 2026-12-31 — A pull request checks its Markdown docs without the image
 
 - `build-docs.yml` builds a pull request's `builder: markdown` site on the runner, from `versions.env` and `docs/uv.lock`. The
@@ -90,15 +96,6 @@
   ([which Safari lacks what](docs/web-ai-runtimes.md#safari)). It needs wllama's own patch to Binaryen, so the stage builds
   `wasm-opt` at Emscripten's commit. `executorch-web` ships its CPU builds with and without relaxed SIMD. Both browser
   checks take `--older`, and the image gate runs every engine that way as well.
-
-## 2026-12-31 — A green local run lets GitHub skip an app's build
-
-- `prove-lane.sh` replays the pull request jobs of an app's `linux-x64.yml` in the CI image and signs a receipt. It reads
-  the commands from the workflow files, gives each job a fresh copy, and starts nothing on a busy machine.
-- `green-tree-gate.yml` accepts that receipt on the owner's own pull request, for the same files, workflow file and image.
-  Each app has to let the gate start on pull requests first ([lane receipts](docs/lane-receipts.md#add-it-to-an-app)).
-- `run-in-ci-image.sh --fresh-copy` copies the tracked files only and copies nothing back.
-- The receipts of 2026-12-16 were never used: no signing key is registered on the account yet.
 
 ## 2026-12-31 — The small checks can share the lint job
 

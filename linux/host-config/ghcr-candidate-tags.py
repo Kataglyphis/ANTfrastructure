@@ -42,7 +42,7 @@ def named_in(row: dict[str, Any], root: Path) -> list[str]:
 def unreferenced_tags(rows: list[dict[str, Any]]) -> list[str]:
     """Tags of listed versions that only the changelog history still names: the scheduled cleanup deletes these."""
     def history(path: str) -> bool:
-        return path == 'CHANGELOG.md' or path.startswith('docs/changelog-archive-')
+        return path == 'CHANGELOG.md' or path.startswith(('changelog.d/', 'docs/changelog-archive-'))
     return [tag for row in rows if all(history(path) for path in row['named_in']) for tag in row['tags']]
 
 

@@ -158,5 +158,21 @@
   "replace": "\"CHANGELOG.md\")",
   "test": "bash linux/scripts/tests/test-doc-links.sh",
   "why": "the docs site renders BACKLOG.md and refuses its dead anchors; a source gate that skips it let five moved-section links through to a failed publish"
+ },
+ {
+  "id": "doc-links.changelog-entries-scanned",
+  "target": "docs/scripts/verify_doc_links.py",
+  "find": " + sorted((REPO_ROOT / ENTRIES).glob(\"*.md\"))",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-doc-links.sh",
+  "why": "an entry's dead link would only show once it is joined"
+ },
+ {
+  "id": "doc-links.changelog-entries-form",
+  "target": "docs/scripts/verify_doc_links.py",
+  "find": "    findings += [f\"[entry]   {fault}\" for fault in changelog_entries.check(REPO_ROOT)]\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-doc-links.sh",
+  "why": "a faulty entry would first fail the release that joins it"
  }
 ]

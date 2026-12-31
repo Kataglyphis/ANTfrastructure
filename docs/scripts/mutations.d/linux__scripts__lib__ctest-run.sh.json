@@ -118,5 +118,37 @@
   "replace": "CTEST_EXCLUDE=\"${_slow}\"",
   "test": "bash linux/scripts/tests/test-lib-ctest-run.sh",
   "why": "the quick tier would run the tests its lane excludes"
+ },
+ {
+  "id": "lib.ctest-run-jobs-per-thread",
+  "target": "linux/scripts/lib/ctest-run.sh",
+  "find": " / CTEST_RUN_TEST_THREADS))\"",
+  "replace": "))\"",
+  "test": "bash linux/scripts/tests/test-lib-ctest-run.sh",
+  "why": "tests of several threads each would crowd the cores and run into the per-test limit"
+ },
+ {
+  "id": "lib.ctest-run-jobs-by-memory",
+  "target": "linux/scripts/lib/ctest-run.sh",
+  "find": "mem_capped_jobs \"${CTEST_RUN_TEST_MB}\"",
+  "replace": "mem_capped_jobs 1",
+  "test": "bash linux/scripts/tests/test-lib-ctest-run.sh",
+  "why": "a machine with many cores and little memory would run out of it"
+ },
+ {
+  "id": "lib.ctest-run-jobs-not-compilers",
+  "target": "linux/scripts/lib/ctest-run.sh",
+  "find": "PARALLEL_JOBS='' mem_capped_jobs",
+  "replace": "mem_capped_jobs",
+  "test": "bash linux/scripts/tests/test-lib-ctest-run.sh",
+  "why": "a number meant for compilers would start as many tests"
+ },
+ {
+  "id": "lib.ctest-run-jobs-caller-wins",
+  "target": "linux/scripts/lib/ctest-run.sh",
+  "find": "\"${CTEST_JOBS}\" && ! \" ${CTEST_RUN_PASSTHROUGH[*]:-} \" =~ \\ (-j[0-9]*|--parallel)[\\ =] ]]",
+  "replace": "\"${CTEST_JOBS}\" ]]",
+  "test": "bash linux/scripts/tests/test-lib-ctest-run.sh",
+  "why": "a caller's own --parallel would be followed by a second number"
  }
 ]

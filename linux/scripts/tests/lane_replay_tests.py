@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 import shutil
 import subprocess
 import sys
@@ -86,7 +87,9 @@ class LaneTests(unittest.TestCase):
     def run_job(self, job: dict) -> subprocess.CompletedProcess:
         text = (SCRIPTS / "lane-prelude.sh").read_text(encoding="utf-8") + job["script"] + "\n"
         (self.root / "job.sh").write_text(text, encoding="utf-8", newline="\n")
-        return subprocess.run([BASH, "job.sh"], cwd=self.root, capture_output=True, text=True, timeout=60, check=False)
+        # In a container the job's temporary files go with it.
+        env = os.environ | {"TMPDIR": self.root.as_posix()}
+        return subprocess.run([BASH, "job.sh"], cwd=self.root, env=env, capture_output=True, text=True, timeout=60, check=False)
 
     def test_a_pull_request_runs_its_steps_and_no_other(self) -> None:
         (job,) = self.lane()

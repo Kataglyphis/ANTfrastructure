@@ -25,6 +25,8 @@ ROOT_DOCS = ("README.md", "AGENTS.md", "CHANGELOG.md", "BACKLOG.md")
 # Dated records skip the anchor and section checks (rewriting them would falsify them); their links are still checked.
 ARCHIVE_MARKERS = ("archive",)
 HISTORY_FILES = ("CHANGELOG.md",)
+# One file per change, joined into CHANGELOG.md later: docs/changelog-entries.md
+ENTRIES = "changelog.d"
 
 # Code trees whose docs/ pointers are checked. windows/ is its own lane.
 CODE_SCAN = ("linux", "docs/scripts", ".github", "Makefile")
@@ -85,6 +87,7 @@ CODE_POINTER = re.compile(
 
 sys.path.insert(0, str(HUB_ROOT / "linux" / "scripts"))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import changelog_entries
 import gate_scope
 from consumer_doc_links import load as load_consumer_links
 from consumer_doc_links import missing as missing_consumer_targets
@@ -144,7 +147,7 @@ class Doc:
         self.anchors = {slug(h) for h in self.headings}
         self.anchors |= set(HTML_ANCHOR.findall(self.raw))
         self.is_archive = (
-            any(m in path.name for m in ARCHIVE_MARKERS) or path.name in HISTORY_FILES
+            any(m in path.name for m in ARCHIVE_MARKERS) or path.name in HISTORY_FILES or path.parent.name == ENTRIES
         )
 
 
@@ -156,7 +159,7 @@ def collect() -> dict[str, Doc]:
     """The hub's curated page set, or under --root every tracked page."""
     if _is_hub():
         paths = [REPO_ROOT / n for n in ROOT_DOCS]
-        paths += sorted(DOCS.rglob("*.md"))
+        paths += sorted(DOCS.rglob("*.md")) + sorted((REPO_ROOT / ENTRIES).glob("*.md"))
     else:
         paths = [REPO_ROOT / rel
                  for rel in gate_scope.tracked(str(REPO_ROOT), ["*.md", "*.rst"])
@@ -500,6 +503,7 @@ def main() -> int:
     n_pointers = check_code_pointers(docs, findings)
     n_headers = check_header_pointers(findings)
     n_consumer = check_consumer_targets(findings)
+    findings += [f"[entry]   {fault}" for fault in changelog_entries.check(REPO_ROOT)]
 
     if findings:
         print(f"docs cross-reference gate: {len(findings)} finding(s)\n", file=sys.stderr)

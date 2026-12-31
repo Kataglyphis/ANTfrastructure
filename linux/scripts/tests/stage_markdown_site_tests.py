@@ -292,6 +292,13 @@ class BesideTests(unittest.TestCase):
         text = (self.source / 'CHANGELOG.md').read_text(encoding='utf-8')
         self.assertIn('[a](a.md#x) [b](b.rst)', text)
 
+    def test_the_changelog_shows_the_entries_that_still_wait(self) -> None:
+        self.add({'CHANGELOG.md': '# Changelog\n\n## Unreleased\n\n## 1.0.0\n\n- Old.\n',
+                  'changelog.d/2026-12-31-new.md': f'# New\n\n- See [a](../{DOCS}/source/a.md#x).\n'})
+        self.index()
+        text = (self.source / 'CHANGELOG.md').read_text(encoding='utf-8')
+        self.assertIn('## Unreleased\n\n### New\n\n- See [a](a.md#x).\n\n## 1.0.0\n', text)
+
     def test_the_readmes_images_lie_where_the_theme_publishes_them(self) -> None:
         index = self.index()
         for name in ('plot.png', 'photo.webp'):
