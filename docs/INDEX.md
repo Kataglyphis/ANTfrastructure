@@ -245,7 +245,7 @@ Records hold history, not instructions. A live rule found only here moves to its
 | Record | Page |
 |---|---|
 | Open gaps in the published images | [`../BACKLOG.md`](../BACKLOG.md) |
-| What changed | [`../CHANGELOG.md`](../CHANGELOG.md) |
+| What changed | [`../CHANGELOG.md`](../CHANGELOG.md), [`changelog-entries.md`](changelog-entries.md) |
 | What the images leave out on purpose, and closed checks | [`image-decisions.md`](image-decisions.md) |
 | What to read in a running chain's log | [`build-watch-list.md`](build-watch-list.md) |
 | Open refactor work: Linux, Windows | [`refactoring-backlog.md`](refactoring-backlog.md), [`windows-refactor-backlog.md`](windows-refactor-backlog.md) |

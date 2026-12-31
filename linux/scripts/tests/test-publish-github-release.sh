@@ -44,6 +44,15 @@ t_assert_ok run flutter "${flutter_args[@]}" --check
 t_assert_contains "$(cat "${work}/log")" "v2.1.0 is not released yet"
 t_assert_fails test -e "${work}/gh-args"
 
+t_case "a change that still waits in changelog.d stops the check and the release, but not a dry run's notes"
+mkdir "${work}/flutter/changelog.d"; printf '# New\n\n- new\n' > "${work}/flutter/changelog.d/2026-12-31-new.md"
+t_assert_fails run flutter "${flutter_args[@]}" --check
+t_assert_contains "$(cat "${work}/log")" "1 change(s) still wait in changelog.d"
+t_assert_fails run flutter "${flutter_args[@]}" --assets "${work}/pkgs"
+t_assert_fails test -e "${work}/gh-args"
+t_assert_ok run flutter "${flutter_args[@]}" --notes-only --assets "${work}/pkgs"
+mv "${work}/flutter/changelog.d" "${work}/joined"
+
 t_case "publishing tags HEAD v<version> with every file, a SHA256SUMS and the section as notes"
 t_assert_ok run flutter "${flutter_args[@]}" --assets "${work}/pkgs"
 t_assert_eq "release create v2.1.0" "$(sed -n 1,3p "${work}/gh-args" | tr '\n' ' ' | sed 's/ $//')"

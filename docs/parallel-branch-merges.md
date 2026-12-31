@@ -1,7 +1,7 @@
 # Parallel branch merges
 
-Two branches cut from the same `develop` both add a `CHANGELOG.md` section below the archive
-note. Both may append mutants to the end of one fragment in `docs/scripts/mutations.d/`. Git sees
+A new changelog entry is [a file of its own](changelog-entries.md), so two branches do not meet there. A branch from
+before that still adds a `CHANGELOG.md` section below the archive note. Two branches may also append mutants to the end of one fragment in `docs/scripts/mutations.d/`. Git sees
 two conflicts that are not real ones. This page covers the merge driver that resolves them.
 No page commits a derived number, so no total conflicts
 ([doc numbers](code-quality-tooling.md#doc-numbers-are-derived)).

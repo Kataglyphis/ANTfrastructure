@@ -19,8 +19,8 @@
     "id": "lib.ghcr-candidate-tags-history-prefix",
     "target": "linux/host-config/ghcr-candidate-tags.py",
     "why": "matching CHANGELOG.md anywhere would let a nested doc of that name hide a live reference",
-    "find": "return path == 'CHANGELOG.md' or path.startswith('docs/changelog-archive-')",
-    "replace": "return path.endswith('CHANGELOG.md') or path.startswith('docs/changelog-archive-')",
+    "find": "return path == 'CHANGELOG.md' or path.startswith((",
+    "replace": "return path.endswith('CHANGELOG.md') or path.startswith((",
     "test": "python3 linux/scripts/tests/ghcr_candidate_tags_tests.py UnreferencedTests"
   }
 ]

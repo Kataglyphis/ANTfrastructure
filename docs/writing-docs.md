@@ -15,7 +15,7 @@ gate measures four of them.
 |---|---|
 | A rule an agent must not break, or a canonical command | `AGENTS.md`, in one or two sentences |
 | How something works, how to run it, what breaks | the `docs/` page that owns the topic; [INDEX.md](INDEX.md) names it |
-| What changed, and when | `CHANGELOG.md` |
+| What changed, and when | a file in `changelog.d/` ([how](changelog-entries.md)) |
 | Open work | `BACKLOG.md` |
 | An owner decision, its date and its reason | [decisions.md](decisions.md) |
 | A family term such as receipt, floor or lane | [glossary.md](glossary.md) |
