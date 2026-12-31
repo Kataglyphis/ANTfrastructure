@@ -104,20 +104,21 @@ t_assert_ok bash -c 'set -euo pipefail
   CGROUP_ROOT="${d}" _cgroup_mem_remaining_mb >/dev/null
   rm -rf "${d}"'
 
-t_case "GCC gets nearly every core of a 32-core host with 38 GB"
-_gcc_mb="$(sed -n 's/^: "${GCC_BUILD_MB_PER_JOB:=\([0-9]*\)}"$/\1/p' "${TESTS_DIR}/../02-toolchain/build-gcc.sh")"
-t_assert_eq "31" "$(
-  detect_available_cores() { printf '32'; }
-  _usable_mem_mb() { printf '38000'; }
-  mem_capped_jobs "${_gcc_mb}" 32
-)" "2500 MB per job left half of the cores idle: 14 compilers together used 9.1 GB"
+# _toolchain_jobs <script> <variable>: that build's jobs on a 32-core host with 38 GB, from its own default.
+_toolchain_jobs() {
+  local mb
+  mb="$(sed -n "s/^ *: \"\${$2:=\([0-9]*\)}\"\$/\1/p" "${TESTS_DIR}/../02-toolchain/$1")"
+  (
+    detect_available_cores() { printf '32'; }
+    _usable_mem_mb() { printf '38000'; }
+    mem_capped_jobs "${mb}" 32
+  )
+}
 
-t_case "LLVM gets 19 jobs of a 32-core host with 38 GB"
-_llvm_mb="$(sed -n 's/^  : "${LLVM_CROSS_MB_PER_JOB:=\([0-9]*\)}"$/\1/p' "${TESTS_DIR}/../02-toolchain/llvm-cross.sh")"
-t_assert_eq "19" "$(
-  detect_available_cores() { printf '32'; }
-  _usable_mem_mb() { printf '38000'; }
-  mem_capped_jobs "${_llvm_mb}" 32
-)" "3500 MB per job gave 9 compilers; Clang's largest files need 1.75 GB each"
+t_case "GCC and LLVM use a 32-core host with 38 GB"
+t_assert_eq "31" "$(_toolchain_jobs build-gcc.sh GCC_BUILD_MB_PER_JOB)" \
+  "2500 MB per job left half of the cores idle: 14 compilers together used 9.1 GB"
+t_assert_eq "19" "$(_toolchain_jobs llvm-cross.sh LLVM_CROSS_MB_PER_JOB)" \
+  "3500 MB per job gave 9 compilers; Clang's largest files need 1.75 GB each"
 
 t_summary
