@@ -5,7 +5,7 @@
 | Target | `Multicorewareinc/x265` `master` on GitHub; filed, see [the index](../README.md#filed) |
 | Base | `39debe9af`, 2026-12-21 |
 | Patch | [`0001-x265-pc-advapi32.patch`](0001-x265-pc-advapi32.patch), a plain diff |
-| Gates | the author signs x265's contributor agreement (`CONTRIBUTING.md`), or it cannot be merged |
+| Gates | x265 merges only under its contributor agreement (`CONTRIBUTING.md`); the author accepted it by e-mail, the agreement's way without a signature |
 
 x265 moved from Bitbucket to GitHub in 2026-04. Bitbucket's `master` is 347 commits behind, and its pull requests get no
 answer.

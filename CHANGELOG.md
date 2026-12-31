@@ -23,6 +23,14 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+## 2026-12-31 — Five patch records follow their upstream
+
+- 178 is fixed upstream: Dawn made the functions behind Tint's tables `constexpr`. The patch stays until IREE takes that Dawn.
+- 57 needs no merge request: Cerbero now tries its own mirror after a wrong checksum. The redirect stays until the pin after
+  1.29.2, and the prepared patch is gone.
+- 91 and 162 stay local: NVIDIA does not support GCC 16 for DeepStream, and DeepStream#174 is closed.
+- WM44 waits for x265 alone: the owner accepted its contributor agreement by e-mail.
+
 ## 2026-12-31 — Three waits leave the Linux chain
 
 - Installing one target package took about 55 s on arm64 and riscv64, because each apt query parsed the lists of
@@ -34,13 +42,6 @@
   started, although it ran. Its log redirect handed the caller's pipes to the watch. The watch now writes its log itself.
 - GCC compiled on 15 of 32 cores: the cap reserved 2500 MB per job, while 14 compilers together used 9.1 GB at most. It
   is 1200 now, which gives 31 jobs there.
-
-## 2026-12-31 — Four patch records follow their upstream
-
-- 178 is fixed upstream: Dawn made the functions behind Tint's tables `constexpr`. The patch stays until IREE takes that Dawn.
-- 57 needs no merge request: Cerbero now tries its own mirror after a wrong checksum. The redirect stays until the pin after
-  1.29.2, and the prepared patch is gone.
-- 91 and 162 stay local: NVIDIA does not support GCC 16 for DeepStream, and DeepStream#174 is closed.
 
 ## 2026-12-31 — The dartdoc guide parser moves to markdown-it-py 4.4.0
 
