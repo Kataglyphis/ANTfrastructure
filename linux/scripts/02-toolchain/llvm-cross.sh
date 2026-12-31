@@ -27,7 +27,7 @@ install_cross_llvm_target_packages() {
 _llvm_cross_resolve_dirs() {
   : "${LLVM_CROSS_BUILD_ROOT:=/var/tmp/llvm-cross-build}"
   : "${LLVM_CROSS_JOBS:=}"
-  : "${LLVM_CROSS_MB_PER_JOB:=3500}"
+  : "${LLVM_CROSS_MB_PER_JOB:=2000}"
   local -n _llvm_cross_resolve_dirs_result="$1"
   local mode="$2" target_label="$3" triplet
 
@@ -59,7 +59,7 @@ _llvm_cross_resolve_dirs() {
   _llvm_cross_resolve_dirs_result["build_dir"]="${_llvm_cross_resolve_dirs_result["build_root"]}/${_llvm_cross_resolve_dirs_result["build_dir_suffix"]}"
   _llvm_cross_resolve_dirs_result["wrapper_dir"]="${_llvm_cross_resolve_dirs_result["build_root"]}/${_llvm_cross_resolve_dirs_result["wrapper_dir_suffix"]}"
   _llvm_cross_resolve_dirs_result["zlib_include"]="${_llvm_cross_resolve_dirs_result["build_root"]}/${triplet}-zlib-include"
-  _llvm_cross_resolve_dirs_result["jobs"]="$(compute_jobs_with_mem_cap "${LLVM_CROSS_JOBS:-}" "${LLVM_CROSS_MB_PER_JOB:-3500}")"
+  _llvm_cross_resolve_dirs_result["jobs"]="$(compute_jobs_with_mem_cap "${LLVM_CROSS_JOBS:-}" "${LLVM_CROSS_MB_PER_JOB:-2000}")"
   return 0
 }
 

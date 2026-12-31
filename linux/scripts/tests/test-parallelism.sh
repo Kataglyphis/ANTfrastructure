@@ -112,4 +112,12 @@ t_assert_eq "31" "$(
   mem_capped_jobs "${_gcc_mb}" 32
 )" "2500 MB per job left half of the cores idle: 14 compilers together used 9.1 GB"
 
+t_case "LLVM gets 19 jobs of a 32-core host with 38 GB"
+_llvm_mb="$(sed -n 's/^  : "${LLVM_CROSS_MB_PER_JOB:=\([0-9]*\)}"$/\1/p' "${TESTS_DIR}/../02-toolchain/llvm-cross.sh")"
+t_assert_eq "19" "$(
+  detect_available_cores() { printf '32'; }
+  _usable_mem_mb() { printf '38000'; }
+  mem_capped_jobs "${_llvm_mb}" 32
+)" "3500 MB per job gave 9 compilers; Clang's largest files need 1.75 GB each"
+
 t_summary

@@ -22,5 +22,13 @@
   "replace": "[\"backend\"]=\"$(llvm_cross_backend \"${target_label}\")\"",
   "test": "bash linux/scripts/tests/test-llvm-host-selection.sh",
   "why": "The actual LLVM configure state must consume the host-aware backend union."
+ },
+ {
+  "id": "cross-build.llvm-jobs-use-the-host",
+  "target": "linux/scripts/02-toolchain/llvm-cross.sh",
+  "find": "  : \"${LLVM_CROSS_MB_PER_JOB:=2000}\"",
+  "replace": "  : \"${LLVM_CROSS_MB_PER_JOB:=3500}\"",
+  "test": "bash linux/scripts/tests/test-parallelism.sh",
+  "why": "the old estimate built LLVM with 9 compilers on 32 cores"
  }
 ]

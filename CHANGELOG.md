@@ -42,6 +42,8 @@
   started, although it ran. Its log redirect handed the caller's pipes to the watch. The watch now writes its log itself.
 - GCC compiled on 15 of 32 cores: the cap reserved 2500 MB per job, while 14 compilers together used 9.1 GB at most. It
   is 1200 now, which gives 31 jobs there.
+- LLVM compiled with 9 jobs, because the cap reserved 3500 MB for each. The largest files of Clang need 1.75 GB each, so the
+  cap is 2000 now and gives 19 jobs.
 
 ## 2026-12-31 — The dartdoc guide parser moves to markdown-it-py 4.4.0
 
