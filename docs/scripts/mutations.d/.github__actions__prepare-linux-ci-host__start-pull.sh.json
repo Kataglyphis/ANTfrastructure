@@ -1,0 +1,18 @@
+[
+ {
+  "id": "actions.start-pull-own-state",
+  "target": ".github/actions/prepare-linux-ci-host/start-pull.sh",
+  "find": "state=\"$(mktemp -d \"${RUNNER_TEMP:?}/prologue-pull.XXXXXX\")/pull\"",
+  "replace": "state=\"${RUNNER_TEMP:?}/prologue-pull\"",
+  "test": "bash linux/scripts/tests/test-early-pull.sh",
+  "why": "a second prologue in the job would take the first pull's verdict for its own"
+ },
+ {
+  "id": "actions.start-pull-names-its-state",
+  "target": ".github/actions/prepare-linux-ci-host/start-pull.sh",
+  "find": "echo \"state=${state}\" >> \"$4\"\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-early-pull.sh",
+  "why": "the wait step would find no pull and fail every job"
+ }
+]

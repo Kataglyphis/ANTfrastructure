@@ -94,6 +94,13 @@
   `bump_versions.py --approve RENOVATE_NODE_VERSION` offered a Node 27 alpha, so that pin was set by hand.
 - Not moved: `markdown-it-py` in `quality/dartdoc`, which has to land with the image rebuild.
 
+## 2026-12-31 — The image pull runs beside the disk cleanup
+
+- `prepare-linux-ci-host` starts the pull before the cleanup when the free disk is sure to suffice. Every container job
+  starts about 80 s sooner (median of three x64 runners each: 332 s against 411 s).
+- A runner that `min-free-gb` may refuse keeps the old order and is still refused before the pull
+  ([docs](.github/actions/README.md#prepare-linux-ci-host)).
+
 ## 2026-12-30 — IREE for the browser, on the CPU and through WebGPU
 
 - `:latest` ships IREE's runtime for the browser under `/usr/local/lib/iree-web`: `simd` for every page and WebGPU, `threads` for

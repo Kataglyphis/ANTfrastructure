@@ -97,15 +97,15 @@ inputs:
       Free GB under which the job stops before the pull. The check runs after the cleanup, so it
       counts the space the cleanup freed: a 72 GB runner starts near 19 GB and cannot fit the
       image after any cleanup. Its annotation lets retry-disk-refusal draw another runner. '0'
-      turns it off, for a small image.
+      turns it off, for a small image. A runner sure to pass pulls beside the cleanup.
     required: false
     default: '110'
   pull-first:
     description: >-
-      'true' (the default) logs in and starts the pull in the background after the
-      cleanup and the free-disk check, then waits for it after the checkout, so the
-      checkout no longer sits in front of the pull. 'false' runs them one after
-      another: cleanup, check, checkout, login, pull.
+      'true' (the default) logs in and starts the pull in the background, then waits
+      for it after the checkout. The pull starts beside the cleanup when early-pull.sh
+      finds enough free disk, else after the cleanup and the free-disk check. 'false'
+      runs them one after another: cleanup, check, checkout, login, pull.
     required: false
     default: 'true'
   pull-attempts:
@@ -128,7 +128,7 @@ outputs:
     description: 'The image this prologue pulled: `image`, or the add-on `addon` names.'
     value: ${{ steps.image.outputs.ref }}
   pull-seconds:
-    description: 'How long the pull took, in seconds (under pull-first it overlapped the checkout).'
+    description: 'How long the pull took, in seconds (under pull-first it overlapped the steps before its wait).'
     value: ${{ steps.pull.outputs.seconds || steps.pull-wait.outputs.seconds }}
   cleanup-seconds:
     description: 'How long the disk cleanup took, in seconds (0 when free-disk-space is false).'
@@ -173,6 +173,40 @@ runs:
         DOWNLOADS: ${{ inputs.max-concurrent-downloads }}
       run: bash "${GITHUB_ACTION_PATH}/set-concurrent-downloads.sh" "${DOWNLOADS}"
 
+    - name: Log in to the container registry (before the pull)
+      if: inputs.pull-first == 'true' && inputs.registry-password != ''
+      shell: bash
+      # Secret via env keeps it out of the composed script file.
+      env:
+        REGISTRY: ${{ inputs.registry }}
+        REGISTRY_USERNAME: ${{ inputs.registry-username }}
+        REGISTRY_PASSWORD: ${{ inputs.registry-password }}
+      run: printf '%s' "${REGISTRY_PASSWORD}" | docker login "${REGISTRY}" -u "${REGISTRY_USERNAME}" --password-stdin
+
+    - name: Decide whether the pull may run beside the cleanup
+      id: early
+      shell: bash
+      env:
+        PULL_FIRST: ${{ inputs.pull-first }}
+        MODE: ${{ steps.disk-cleanup.outputs.mode }}
+        MIN_FREE_GB: ${{ inputs.min-free-gb }}
+      run: |
+        early="$(bash "${GITHUB_ACTION_PATH}/early-pull.sh" "${PULL_FIRST}" "${MODE}" "${MIN_FREE_GB}")"
+        echo "early=${early}" >> "${GITHUB_OUTPUT}"
+
+    # The runner's own images go first: beside the pull, that step would take layers the pull has just written.
+    - name: Start the image pull beside the cleanup
+      id: pull-early
+      if: steps.early.outputs.early == 'true'
+      shell: bash
+      env:
+        IMAGE: ${{ steps.image.outputs.ref }}
+        ATTEMPTS: ${{ inputs.pull-attempts }}
+        TIMEOUT: ${{ inputs.pull-timeout-seconds }}
+      run: |
+        docker image prune --all --force > /dev/null
+        bash "${GITHUB_ACTION_PATH}/start-pull.sh" "${IMAGE}" "${ATTEMPTS}" "${TIMEOUT}" "${GITHUB_OUTPUT}"
+
     - name: Mark the cleanup start
       if: inputs.free-disk-space != 'false'
       shell: bash
@@ -187,8 +221,8 @@ runs:
         dotnet: true
         haskell: true
         large-packages: true
-        # Before the pull, so the prune cannot race it; layers left local by an earlier run are pulled again.
-        docker-images: true
+        # Never beside the pull: an early pull has pruned already.
+        docker-images: ${{ steps.early.outputs.early != 'true' }}
         swap-storage: true
 
     # The three removals that take seconds; Android, the large apt packages and the tool cache take minutes.
@@ -213,38 +247,24 @@ runs:
         echo "disk cleanup (${{ inputs.free-disk-space }}): ${seconds} s"
         echo "seconds=${seconds}" >> "${GITHUB_OUTPUT}"
 
-    # Runs for every free-disk-space mode: a refusal must count the space the cleanup freed.
+    # In every free-disk-space mode: a refusal must count the space the cleanup freed. early-pull.sh counted it already.
     - name: Check the free disk against min-free-gb
+      if: steps.early.outputs.early != 'true'
       shell: bash
       env:
         MIN_FREE_GB: ${{ inputs.min-free-gb }}
       run: bash "${GITHUB_ACTION_PATH}/check-disk-floor.sh" "${MIN_FREE_GB}"
 
-    - name: Log in to the container registry (before the pull)
-      if: inputs.pull-first == 'true' && inputs.registry-password != ''
-      shell: bash
-      # Secret via env keeps it out of the composed script file.
-      env:
-        REGISTRY: ${{ inputs.registry }}
-        REGISTRY_USERNAME: ${{ inputs.registry-username }}
-        REGISTRY_PASSWORD: ${{ inputs.registry-password }}
-      run: printf '%s' "${REGISTRY_PASSWORD}" | docker login "${REGISTRY}" -u "${REGISTRY_USERNAME}" --password-stdin
-
-    # Its unpack is disk-bound, so the checkout runs beside it; the cleanup and the check come first.
+    # Its unpack is disk-bound, so the checkout runs beside it.
     - name: Start the image pull in the background
-      if: inputs.pull-first == 'true'
+      id: pull-start
+      if: inputs.pull-first == 'true' && steps.early.outputs.early != 'true'
       shell: bash
       env:
         IMAGE: ${{ steps.image.outputs.ref }}
         ATTEMPTS: ${{ inputs.pull-attempts }}
         TIMEOUT: ${{ inputs.pull-timeout-seconds }}
-      run: |
-        state="${RUNNER_TEMP}/prologue-pull"
-        rm -f "${state}.rc" "${state}.seconds" "${state}.log" "${state}.pid"
-        nohup bash "${GITHUB_ACTION_PATH}/pull-image.sh" "${IMAGE}" "${ATTEMPTS}" "${TIMEOUT}" "${state}" \
-          > "${state}.log" 2>&1 < /dev/null &
-        echo "$!" > "${state}.pid"
-        echo "Pulling ${IMAGE} in the background (pid $!); a later step of this action waits for it."
+      run: bash "${GITHUB_ACTION_PATH}/start-pull.sh" "${IMAGE}" "${ATTEMPTS}" "${TIMEOUT}" "${GITHUB_OUTPUT}"
 
     - name: Checkout
       if: inputs.checkout == 'true'
@@ -288,8 +308,8 @@ runs:
         IMAGE: ${{ steps.image.outputs.ref }}
         ATTEMPTS: ${{ inputs.pull-attempts }}
         TIMEOUT: ${{ inputs.pull-timeout-seconds }}
+        state: ${{ steps.pull-early.outputs.state || steps.pull-start.outputs.state }}
       run: |
-        state="${RUNNER_TEMP}/prologue-pull"
         pid="$(cat "${state}.pid")"
         # pull-image.sh bounds itself; this only catches a pull that outlives every attempt it was allowed.
         limit=$(( ATTEMPTS * (TIMEOUT + 30) + 120 ))
@@ -308,7 +328,7 @@ runs:
         echo "::endgroup::"
         rc="$(cat "${state}.rc" 2>/dev/null || echo 1)"
         seconds="$(cat "${state}.seconds" 2>/dev/null || echo 0)"
-        echo "docker pull: ${seconds} s, overlapped with the checkout; this step waited ${waited} s"
+        echo "docker pull: ${seconds} s, overlapped with the steps before; this step waited ${waited} s"
         echo "seconds=${seconds}" >> "${GITHUB_OUTPUT}"
         if [ "${rc}" != 0 ]; then
           echo "::error::the background pull of ${IMAGE} failed (exit ${rc}); its log is above"
