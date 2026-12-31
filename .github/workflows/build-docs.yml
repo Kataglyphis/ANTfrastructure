@@ -175,12 +175,14 @@ jobs:
       DOCS_LINK_ALLOW: ${{ inputs.link-allow }}
       DOCS_HTACCESS: ${{ inputs.htaccess }}
       DOCS_ISOLATED_APPS: ${{ inputs.isolated-apps }}
+      # A pull request never publishes, so Markdown pages skip the image: docs/docs-site-structure.md#a-pull-requests-markdown-site
+      DOCS_FROM_LOCK: ${{ github.event_name == 'pull_request' && inputs.builder == 'markdown' && inputs.api == '' }}
     outputs:
       site-dir: ${{ steps.plan.outputs.site-dir }}
     steps:
       # image omitted so the action's versions.env-composed default applies; no login, the package is public.
       - name: Prepare CI host (checkout + pull the family Linux image)
-        if: inputs.artifact == ''
+        if: inputs.artifact == '' && env.DOCS_FROM_LOCK != 'true'
         uses: Kataglyphis/ANTfrastructure/.github/actions/prepare-linux-ci-host@develop
         with:
           fetch-depth: '1'
@@ -189,12 +191,13 @@ jobs:
           free-disk-space: 'true'
           pull-first: 'false'
 
-      # An artifact needs no image: only the allow file and the hub tooling are read from the checkout.
+      # An artifact needs no image: only the allow file and the hub tooling are read from the checkout. Markdown pages link into submodules.
       - name: Check out
-        if: inputs.artifact != ''
+        if: inputs.artifact != '' || env.DOCS_FROM_LOCK == 'true'
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 1
+          submodules: ${{ env.DOCS_FROM_LOCK == 'true' && inputs.submodules || 'false' }}
           persist-credentials: false
 
       # The stager and the gate travel with this workflow, so they come from the same develop; true for the theme submodule.
@@ -212,9 +215,29 @@ jobs:
         id: plan
         run: bash "${DOCS_HUB}/linux/scripts/docs-site.sh" plan >> "${GITHUB_OUTPUT}"
 
+      - name: Set up the pinned Python
+        id: python
+        if: env.DOCS_FROM_LOCK == 'true'
+        uses: Kataglyphis/ANTfrastructure/.github/actions/setup-pinned-python@develop
+
+      - name: Install the pinned uv
+        if: env.DOCS_FROM_LOCK == 'true'
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: ${{ steps.python.outputs.uv-version }}
+          enable-cache: 'false'
+
+      # The runner's own Node and Chrome click the sidebars.
+      - name: Build the site from the locked docs stack
+        if: env.DOCS_FROM_LOCK == 'true'
+        env:
+          SITE_DIR: ${{ steps.plan.outputs.site-dir }}
+          UV_PYTHON: ${{ steps.python.outputs.version }}
+        run: bash "${DOCS_HUB}/linux/scripts/docs-site.sh" build "${SITE_DIR}"
+
       # The command, the builder and the guides reach the container as -e names, never through ${{ }}; plan validates them.
       - name: Build the site
-        if: inputs.artifact == ''
+        if: inputs.artifact == '' && env.DOCS_FROM_LOCK != 'true'
         uses: Kataglyphis/ANTfrastructure/.github/actions/run-in-linux-container@develop
         with:
           extra-args: -e DOCS_COMMAND -e DOCS_BUILDER -e DOCS_API -e DOCS_GUIDES ${{ inputs.container-args }}

@@ -302,6 +302,18 @@ t_assert_contains "$(_job site)" 'DOCS_GUIDES: ${{ inputs.guides }}'
 t_assert_contains "$(_job site)" 'DOCS_API: ${{ inputs.api }}'
 t_assert_contains "$(_job site)" "extra-args: -e DOCS_COMMAND -e DOCS_BUILDER -e DOCS_API -e DOCS_GUIDES "
 
+t_case "build-docs.yml: only a pull request's Markdown pages build without the image"
+# shellcheck disable=SC2016
+t_assert_contains "$(_job site)" "DOCS_FROM_LOCK: \${{ github.event_name == 'pull_request' && inputs.builder == 'markdown' && inputs.api == '' }}"
+# _step <name>: that step of the site job, up to the next one.
+_step() { _job site | awk -v name="      - name: $1" '$0 == name { on = 1; next } on && /^      - name:/ { exit } on'; }
+t_assert_contains "$(_step 'Build the site')" "if: inputs.artifact == '' && env.DOCS_FROM_LOCK != 'true'"
+t_assert_contains "$(_step 'Prepare CI host (checkout + pull the family Linux image)')" "if: inputs.artifact == '' && env.DOCS_FROM_LOCK != 'true'"
+t_assert_contains "$(_step 'Check out')" "if: inputs.artifact != '' || env.DOCS_FROM_LOCK == 'true'"
+# shellcheck disable=SC2016
+t_assert_contains "$(_step 'Check out')" "submodules: \${{ env.DOCS_FROM_LOCK == 'true' && inputs.submodules || 'false' }}"
+t_assert_contains "$(_step 'Build the site from the locked docs stack')" 'docs-site.sh" build "${SITE_DIR}"'
+
 t_case "build-docs.yml: isolated-apps reaches the stager as an environment name, one --isolated-app per path"
 # shellcheck disable=SC2016
 t_assert_contains "$(_job site)" 'DOCS_ISOLATED_APPS: ${{ inputs.isolated-apps }}'
