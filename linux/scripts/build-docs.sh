@@ -7,6 +7,8 @@ cd "${REPO_ROOT}"
 
 VENV_DIR="${REPO_ROOT}/docs/.venv"
 IMAGE_VENV=/opt/venv
+# Owned at the reader, not in lint-env-knobs.allow: only build-docs.yml sets it, for a pull request's check.
+: "${DOCS_FROM_LOCK:=}"
 
 # Without the DocumANTation submodule, make html would fail deep inside sphinx.
 THEME="${REPO_ROOT}/third_party/DocumANTation/sphinx-kataglyphis-theme"
@@ -79,14 +81,14 @@ check_docs_lock() {
   err "docs/uv.lock is missing or stale; run uv lock --project docs"
 }
 
-# docs_venv: CI uses the image offline; a workstation syncs the docs project's lock.
+# docs_venv: the image's stack offline, which every published site comes from; a workstation and a pull request's check sync the lock.
 docs_venv() {
   if [ -d "${IMAGE_VENV}" ]; then
     check_docs_lock
     image_docs_venv "$(command -v python3)"
     theme_requirements_met || err "CI and the image never download the docs stack; put it in the image"
     info "Docs from the image's Sphinx stack and the vendored theme, offline"
-  elif [ "${CI:-}" = true ]; then
+  elif [ "${CI:-}" = true ] && [ "${DOCS_FROM_LOCK}" != true ]; then
     err "no ${IMAGE_VENV}: the docs build in the family image (build-docs.yml), never from PyPI in CI"
   else
     check_docs_lock
