@@ -47,6 +47,20 @@ env:
 
 A container sees the variable only if the step hands it on, with `-e TEST_TIER`.
 
+## How many tests run at once
+
+A runner has 4 cores, your machine may have 32. So the script that runs the tests picks the number, not the workflow file.
+`ctest-run.sh --jobs auto` runs as many tests as the cores and the free memory allow, also under a container's limits. A
+wrapper turns it on for all its callers:
+
+```bash
+CTEST_RUN_DEFAULT_JOBS=auto
+CTEST_RUN_TEST_THREADS=2   # threads one test keeps busy; 1 without it
+CTEST_RUN_TEST_MB=3000     # the most memory one test takes; 2000 without it
+```
+
+A number instead of `auto`, or a `-j` after `--`, still wins. Without any of them `ctest` runs the tests one after another.
+
 ## Keep the list right
 
 ```bash
