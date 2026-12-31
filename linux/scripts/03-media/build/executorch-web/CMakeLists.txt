@@ -30,7 +30,10 @@ if(EXECUTORCH_WEB_THREADS)
     message(FATAL_ERROR "pthreadpool no longer builds src/shim.c for the browser: ${pool}")
   endif()
   list(REMOVE_ITEM pool src/shim.c)
-  set_property(TARGET pthreadpool PROPERTY SOURCES ${pool} src/portable-api.c src/memory.c src/pthreads.c src/fastpath.c)
+  set_property(
+    TARGET pthreadpool
+    PROPERTY SOURCES ${pool} src/portable-api.c src/memory.c src/pthreads.c src/fastpath.c
+  )
 
   set(cores "${CMAKE_CURRENT_SOURCE_DIR}/cores.js")
   set_target_properties(executorch-web PROPERTIES LINK_DEPENDS "${cores}")

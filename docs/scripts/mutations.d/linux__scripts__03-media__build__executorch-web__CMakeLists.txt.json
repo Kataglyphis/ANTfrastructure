@@ -10,8 +10,8 @@
  {
   "id": "lib.executorch-web-real-pool",
   "target": "linux/scripts/03-media/build/executorch-web/CMakeLists.txt",
-  "find": " src/portable-api.c src/memory.c src/pthreads.c src/fastpath.c)",
-  "replace": " src/shim.c)",
+  "find": " src/portable-api.c src/memory.c src/pthreads.c src/fastpath.c",
+  "replace": " src/shim.c",
   "test": "bash linux/scripts/tests/test-executorch-web.sh",
   "why": "pthreadpool's shim runs every kernel on one thread"
  }

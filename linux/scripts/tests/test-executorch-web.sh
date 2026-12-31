@@ -112,6 +112,6 @@ t_case "a threaded build whose kernels stay on one thread is red, though it comp
 t_assert_contains "$(_fake_runtime "${_right}" "PThread: { runningWorkers: [1] },")" "executorch-web-check: fake computes"
 t_assert_contains "$(_fake_runtime "${_right}" "PThread: { runningWorkers: [] },")" "0 threads help the first, not 1"
 t_assert_contains "$(cat "${WEB}/CMakeLists.txt")" "-sEXPORTED_RUNTIME_METHODS=PThread"
-t_assert_contains "$(cat "${WEB}/CMakeLists.txt")" "src/portable-api.c src/memory.c src/pthreads.c src/fastpath.c)"
+t_assert_contains "$(cat "${WEB}/CMakeLists.txt")" "src/portable-api.c src/memory.c src/pthreads.c src/fastpath.c"
 
 t_summary
