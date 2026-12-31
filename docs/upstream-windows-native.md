@@ -35,10 +35,10 @@ only channel. Each patch has an inline fallback in `Build-HailortFromSource.ps1`
 
 | ID | Upstream | Change | Where | Class | Breaks without it | Status | Retired by | Next |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| [WN28](#wn28) | hailo-ai/hailort | x86 rounding intrinsics only for MSVC on x86 and x64 | `windows/scripts/patches/hailo/001-quantization-msvc-guard.patch` | required | clang-cl and ARM64 fail on the MSVC intrinsics | not-filed; master still has it | HAILORT_VERSION at the first code drop with the fix | one forum post with the four patches |
-| [WN29](#wn28) | hailo-ai/hailort | `template<>` on two `nullptr_t` specialisations | `windows/scripts/patches/hailo/002-ioctl-nullptr-template-specialization.patch` | required | clang-cl rejects the specialisations | not-filed; master still has it | HAILORT_VERSION at the first code drop with the fix | one forum post with the four patches |
-| [WN30](#wn28) | hailo-ai/hailort | `LockedFile` destructor defined | `windows/scripts/patches/hailo/003-windows-lockedfile-dtor.patch` | required | the link fails on an undefined destructor | not-filed; master still has it | HAILORT_VERSION at the first code drop with the fix | one forum post with the four patches |
-| [WN31](#wn28) | hailo-ai/hailort | `_ARM64_=1` for an ARM64 target | `windows/scripts/patches/hailo/004-cmake-target-arch-macro.patch` | required | ARM64 builds with `_AMD64_` and fails | not-filed; master still has it | HAILORT_VERSION at the first code drop with the fix | one forum post with the four patches |
+| [WN28](#wn28) | hailo-ai/hailort | x86 rounding intrinsics only for MSVC on x86 and x64 | `windows/scripts/patches/hailo/001-quantization-msvc-guard.patch` | required | clang-cl and ARM64 fail on the MSVC intrinsics | not-filed; clang-cl only; master still has it | HAILORT_VERSION at the first code drop with the fix | keep local |
+| [WN29](#wn28) | hailo-ai/hailort | `template<>` on two `nullptr_t` specialisations | `windows/scripts/patches/hailo/002-ioctl-nullptr-template-specialization.patch` | required | clang-cl rejects the specialisations | not-filed; clang-cl only; master still has it | HAILORT_VERSION at the first code drop with the fix | keep local |
+| [WN30](#wn28) | hailo-ai/hailort | `LockedFile` destructor defined | `windows/scripts/patches/hailo/003-windows-lockedfile-dtor.patch` | required | the link fails on an undefined destructor | not-filed; clang-cl only; master still has it | HAILORT_VERSION at the first code drop with the fix | keep local |
+| [WN31](#wn28) | hailo-ai/hailort | `_ARM64_=1` for an ARM64 target | `windows/scripts/patches/hailo/004-cmake-target-arch-macro.patch` | required | ARM64 builds with `_AMD64_` and fails | not-filed; clang-cl only; master still has it | HAILORT_VERSION at the first code drop with the fix | keep local |
 
 <!-- generated:patch-register.windows-hailort:end -->
 
@@ -107,8 +107,8 @@ The MIGraphX zero-pad patch is applied by both lanes, so it has one shared recor
 Each entry is what a check of upstream's current code found for one row.
 
 - <a id="wn26"></a>WN26: `apache/tvm` at `TVM_COMMIT`/`TVM_REF` receives seven edits to `rocm_device_api.cc` and legacy `python/tvm/support/rocm.py`, not tirx. [apache/tvm#20545](https://github.com/apache/tvm/pull/20545) is an open partial C++ candidate and omits all five `rocm.py` edits. [TileLang#3549](https://github.com/tile-ai/tilelang/pull/3549) is merged downstream only: it overlaps the rocminfo `OSError` fallback but adds a 10-second timeout/`TimeoutExpired`, second-prefix and torch probes before `gfx900`, leaving the other four `rocm.py` edits and both C++ edits untouched. Other tile-ai/oraluben refs are downstream too; none proves apache acceptance or pin containment. Keep all seven edits and not-filed pending effective-pin evidence and clean configure/build/artifact/device-enumeration/runtime A/B; create tirx only after migration/re-derivation.
-- <a id="wn28"></a>WN28 to WN31, HailoRT: all four defects are still on `master`. Hailo merges no outside PRs and
-  has GitHub issues off, so post one forum report with the patches.
+- <a id="wn28"></a>WN28 to WN31, HailoRT: all four are still on `master` and fail only under clang-cl.
+  Hailo merges no outside PRs and [plans no Windows on ARM64](https://community.hailo.ai/t/18985): they stay local.
   [`quantization.hpp:19`](https://github.com/hailo-ai/hailort/blob/e7727f7/hailort/libhailort/include/hailo/quantization.hpp#L19),
   [`CMakeLists.txt:26`](https://github.com/hailo-ai/hailort/blob/e7727f7/hailort/CMakeLists.txt#L26),
   [`driver_os_specific.cpp:311`](https://github.com/hailo-ai/hailort/blob/e7727f7/hailort/libhailort/src/vdma/driver/os/windows/driver_os_specific.cpp#L311)
