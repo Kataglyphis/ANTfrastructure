@@ -256,6 +256,8 @@ compiler. Its `dawn` mode puts 178 into the compiler's Dawn checkout. The proof 
   result is zero, with no error. [iree#25194](https://github.com/iree-org/iree/pull/25194) copies the bytes.
 - 178. Tint, Dawn's shader compiler, builds with `-pedantic-errors`. In C++20 GCC 16 then refuses its generated tables:
   `call to non-'constexpr' function 'bool tint::core::intrinsic::MatchVec(...)'`. The patch turns that one diagnostic off.
+  [Dawn's change 311035](https://dawn-review.googlesource.com/c/dawn/+/311035) makes the functions `constexpr`: with GCC 16.2
+  all six tables of its main compile without the patch, and none of the three tried from the Dawn that IREE takes does.
 
 [iree#25573](https://github.com/iree-org/iree/pull/25573) is left out on purpose: on 3.15.0 it breaks depthwise convolutions.
 [iree#25247](https://github.com/iree-org/iree/pull/25247) and [iree#25264](https://github.com/iree-org/iree/pull/25264) are

@@ -35,6 +35,13 @@
 - GCC compiled on 15 of 32 cores: the cap reserved 2500 MB per job, while 14 compilers together used 9.1 GB at most. It
   is 1200 now, which gives 31 jobs there.
 
+## 2026-12-31 — Four patch records follow their upstream
+
+- 178 is fixed upstream: Dawn made the functions behind Tint's tables `constexpr`. The patch stays until IREE takes that Dawn.
+- 57 needs no merge request: Cerbero now tries its own mirror after a wrong checksum. The redirect stays until the pin after
+  1.29.2, and the prepared patch is gone.
+- 91 and 162 stay local: NVIDIA does not support GCC 16 for DeepStream, and DeepStream#174 is closed.
+
 ## 2026-12-31 — The dartdoc guide parser moves to markdown-it-py 4.4.0
 
 - `quality/dartdoc` pins 4.4.0. The published image carries 4.2.0, so a guide-rendering docs site needs the image that the next
@@ -89,6 +96,13 @@
   `wasm-opt` at Emscripten's commit. `executorch-web` ships its CPU builds with and without relaxed SIMD. Both browser
   checks take `--older`, and the image gate runs every engine that way as well.
 
+## 2026-12-31 — The small checks can share the lint job
+
+- `lint-gates.yml` takes `python-static`, `security-audit`, `renovate-entrypoint`, `powershell-path` and `submodule-pins`. Each
+  runs that check as a step of the one lint job, after a red step too ([docs](docs/one-lint-job.md)).
+- These checks were half of all CI jobs and needed seconds each, while an account runs 20 jobs at once.
+- `consumer-lanes` and the Renovate check count the inputs as the lanes they run. The separate lanes stay as they are.
+
 ## 2026-12-31 — A round of version updates before the image rebuild
 
 - Images: LiteRT 2.5.1, Flet 1.2.3, NumPy 2.6.0, sqlite3 wasm 3.9.5 (the same file as 3.9.4), llama.cpp HIP b13852 and hadolint
@@ -98,6 +112,13 @@
 - Host tools: Renovate 45.60.5 on Node 26.15.1, gersemi 0.30.3, windows_exporter 0.32.3, and Renovate's npm overrides.
   `bump_versions.py --approve RENOVATE_NODE_VERSION` offered a Node 27 alpha, so that pin was set by hand.
 - Not moved: `markdown-it-py` in `quality/dartdoc`, which has to land with the image rebuild.
+
+## 2026-12-31 — The image pull runs beside the disk cleanup
+
+- `prepare-linux-ci-host` starts the pull before the cleanup when the free disk is sure to suffice. Every container job
+  starts about 80 s sooner (median of three x64 runners each: 332 s against 411 s).
+- A runner that `min-free-gb` may refuse keeps the old order and is still refused before the pull
+  ([docs](.github/actions/README.md#prepare-linux-ci-host)).
 
 ## 2026-12-30 — IREE for the browser, on the CPU and through WebGPU
 

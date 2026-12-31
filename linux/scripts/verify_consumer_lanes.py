@@ -3,6 +3,7 @@
 # SPDX-License-Identifier: MIT
 """The lane rule: a family repository calls every hub quality lane its tree needs, on push and pull_request.
 
+A lint-gates call that sets a lane's input (BUNDLED) runs that lane in its own job, which counts as a call.
 A tier-2 lane (mutation-gates, code-quality-report) may run from a scheduled nightly.yml instead.
 
 Usage: verify_consumer_lanes.py [--root DIR]; on without any file, <root>/consumer-lanes.allow
@@ -20,7 +21,7 @@ from pathlib import Path
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import gate_scope
-from verify_workflow_conventions import ParseError, load_yaml, value
+from verify_workflow_conventions import ParseError, YamlNode, load_yaml, value
 
 HUB = Path(__file__).resolve().parents[2]
 ALLOW = "consumer-lanes.allow"
@@ -31,6 +32,13 @@ HUB_ONLY_MANIFESTS = ("docs/scripts/", "linux/scripts/tests/")
 EVENTS = ("push", "pull_request")
 LANES = ("lint-gates", "submodule-pins", "code-quality-report", "security-audit",
          "python-static", "powershell-quality", "mutation-gates")
+# lint-gates.yml input: (the lane it runs, the literal values that switch it on; none listed means any path).
+BUNDLED: dict[str, tuple[str, tuple[str, ...]]] = {
+    "python-static": ("python-static", ("report-only", "strict")),
+    "security-audit": ("security-audit", ("true",)),
+    "powershell-path": ("powershell-quality", ()),
+    "submodule-pins": ("submodule-pins", ("true",)),
+}
 HUB_CALL = re.compile(r"^Kataglyphis/ANTfrastructure/\.github/workflows/([\w.-]+)\.ya?ml@\S+$", re.IGNORECASE)
 LOCAL_CALL = re.compile(r"^\./\.github/workflows/([\w.-]+\.ya?ml)$")
 OFF = ("false", "${{ false }}", "${{false}}")
@@ -82,6 +90,17 @@ def events(doc: dict) -> set[str]:
     return {on} if isinstance(on, str) and on else set()
 
 
+def hub_calls(job: YamlNode, workflow: str) -> list[tuple[str, str]]:
+    """The hub workflow a job calls, and the lanes a lint-gates job runs through its inputs; an expression proves nothing here."""
+    calls = [("hub", workflow)]
+    given = value(job, "with", {}) if workflow == "lint-gates" else {}
+    for name, (lane, on) in BUNDLED.items():
+        text = value(given, name, "") if isinstance(given, dict) else ""
+        if isinstance(text, str) and text.strip() and "${{" not in text and (not on or text.strip() in on):
+            calls.append(("hub", lane))
+    return calls
+
+
 def read_workflows(root: Path, tracked: list[str]) -> tuple[dict[str, tuple[set[str], list[tuple[str, str]]]], list[str]]:
     """({file: (own events, [(kind, target)] of its enabled jobs)}, problems); kind is hub or local."""
     flows: dict[str, tuple[set[str], list[tuple[str, str]]]] = {}
@@ -106,7 +125,7 @@ def read_workflows(root: Path, tracked: list[str]) -> tuple[dict[str, tuple[set[
                 continue
             hub_call, local_call = HUB_CALL.match(uses.strip()), LOCAL_CALL.match(uses.strip())
             if hub_call:
-                calls.append(("hub", hub_call.group(1)))
+                calls += hub_calls(job, hub_call.group(1))
             elif local_call:
                 calls.append(("local", local_call.group(1)))
         flows[parts[2]] = (events(doc), calls)
@@ -240,8 +259,10 @@ def grade(root: Path) -> tuple[list[str], list[str]]:
             problems.append(f"{lane}: called, but not on push and pull_request ({where}); "
                             f"add both to its on:{nightly_hint}, or list it in {ALLOW}")
         else:
+            name = next((key for key, (target, _) in BUNDLED.items() if target == lane), None)
+            bundle = f"set `{name}` on the lint-gates caller, " if name else ""
             problems.append(f"{lane}: required ({why}), but no tracked workflow calls it; "
-                            f"add the caller below, or list it in {ALLOW}")
+                            f"{bundle}add the caller below, or list it in {ALLOW}")
             snippets.append(snippet(lane, tracked, hub, hub_checkout))
     for lane in allow:
         if lane not in need:

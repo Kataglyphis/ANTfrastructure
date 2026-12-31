@@ -65,8 +65,8 @@ for _action in prepare-linux-ci-host run-in-linux-container; do
 done
 
 t_case "prepare-linux-ci-host: every pull step pulls the resolved image"
-t_assert_eq 3 "$(grep -c 'IMAGE: \${{ steps.image.outputs.ref }}' "${ACTIONS}/prepare-linux-ci-host/action.yml")" \
-  "the background pull, the sequential pull and the wait each name the image"
+t_assert_eq 4 "$(grep -c 'IMAGE: \${{ steps.image.outputs.ref }}' "${ACTIONS}/prepare-linux-ci-host/action.yml")" \
+  "both background pulls, the sequential pull and the wait each name the image"
 
 t_case "run-in-linux-container: both docker run branches run the resolved image"
 t_assert_eq 2 "$(grep -c '"\${{ steps.image.outputs.ref }}" \\$' "${ACTIONS}/run-in-linux-container/action.yml")"

@@ -230,5 +230,21 @@
   "replace": "    if True:\n        for lane in LANES:\n",
   "test": "bash linux/scripts/tests/test-consumer-lanes.sh -k hub",
   "why": "a consumer file that shares a lane's name is not the hub's lane"
+ },
+ {
+  "id": "consumer-lanes.bundled-input-counts",
+  "target": "linux/scripts/verify_consumer_lanes.py",
+  "find": "                calls += hub_calls(job, hub_call.group(1))\n",
+  "replace": "                calls.append((\"hub\", hub_call.group(1)))\n",
+  "test": "bash linux/scripts/tests/test-consumer-lanes.sh -k bundle",
+  "why": "a repository that runs its checks in one job would be told to add the jobs back"
+ },
+ {
+  "id": "consumer-lanes.bundled-input-off",
+  "target": "linux/scripts/verify_consumer_lanes.py",
+  "find": " and (not on or text.strip() in on):",
+  "replace": ":",
+  "test": "bash linux/scripts/tests/test-consumer-lanes.sh -k bundle",
+  "why": "an input set to off or false runs nothing and must not count as the lane"
  }
 ]

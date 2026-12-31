@@ -22,6 +22,8 @@ upstream post has been made.
 
 - `RtpBaseDepay2` logs a failed downstream buffer push and then continues toward
   `Ok(gst::FlowSuccess::Ok)`. The diff returns the original `Err(err)` instead.
+- `RtpBasePay2` returns the error at the same point (`net/rtp/src/basepay/imp.rs`). The C class
+  `GstRTPBaseDepayload` returns its push result too, and the callers already handle an `Err`.
 - The regression test makes the harness peer answer a later push with EOS and
   checks that the depayloader returns `Err(gst::FlowError::Eos)` to its caller.
 - The diff touches only `net/rtp/src/basedepay/imp.rs` and

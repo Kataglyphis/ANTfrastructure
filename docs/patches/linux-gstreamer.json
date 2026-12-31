@@ -364,11 +364,17 @@
   "class": "workaround",
   "importance": "spandsp's host redirects to an unrelated site",
   "status": {
-   "state": "draft-ready",
-   "refs": []
+   "state": "fixed-upstream",
+   "refs": [
+    {
+     "ref": "gitlab:gstreamer/cerbero!2313",
+     "upstream": "merged"
+    }
+   ],
+   "note": "cerbero now tries its mirror after a wrong checksum; 1.28.10 has it, 1.29.2 does not"
   },
-  "retired_by": "GSTREAMER_VERSION once the effective recipe is verified to name the mirror and a clean effective-pin Cerbero fetch/checksum/build/artifact/runtime A/B passes with the local override disabled",
-  "next": "Owner reviews and submits `linux/upstream/cerbero-spandsp-mirror/0001-cerbero-spandsp-mirror.patch`; the owner authors and posts the GStreamer MR text. Do not mark fixed-upstream or retire the local override until the effective recipe names the mirror and a clean effective-pin Cerbero fetch/checksum/build/artifact/runtime A/B passes",
+  "retired_by": "GSTREAMER_VERSION at the first tag after 1.29.2 with !2313",
+  "next": "drop the redirect at that bump, once a clean Android fetch passes without it",
   "evidence": [
    "docs/upstream-patches-gstreamer.md#57-and-58-cerbero-source-hosts"
   ]

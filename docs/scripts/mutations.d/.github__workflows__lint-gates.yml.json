@@ -54,5 +54,37 @@
   "replace": "args+=(--exclude \"${LINT_EXCLUDE}\")",
   "test": "bash linux/scripts/tests/test-lint-gates-workflow.sh",
   "why": "A named exclusion counts as a flag, so every caller would lose its table."
+ },
+ {
+  "id": "lint-gates.bundled-check-after-a-red-one",
+  "target": ".github/workflows/lint-gates.yml",
+  "find": "if: ${{ !cancelled() && inputs.security-audit }}",
+  "replace": "if: ${{ inputs.security-audit }}",
+  "test": "bash linux/scripts/tests/test-lint-gates-workflow.sh",
+  "why": "a red gate would hide the audit, which had a job of its own before"
+ },
+ {
+  "id": "lint-gates.bundled-python-mode-checked",
+  "target": ".github/workflows/lint-gates.yml",
+  "find": "            *) echo \"::error::python-static is off, report-only or strict, not '${STATIC_MODE}'\"; exit 1 ;;\n",
+  "replace": "            *) STATIC_MODE=report-only ;;\n",
+  "test": "bash linux/scripts/tests/test-lint-gates-workflow.sh",
+  "why": "a caller that writes true would believe its findings fail the job"
+ },
+ {
+  "id": "lint-gates.bundled-audit-gates-on-a-base",
+  "target": ".github/workflows/lint-gates.yml",
+  "find": "            args=(--mode gate --base \"${BASE}\")\n",
+  "replace": "            args=(--mode report)\n",
+  "test": "bash linux/scripts/tests/test-lint-gates-workflow.sh",
+  "why": "a pull request that adds a vulnerable lockfile entry must fail, not only be listed"
+ },
+ {
+  "id": "lint-gates.bundled-audit-fetches-the-base",
+  "target": ".github/workflows/lint-gates.yml",
+  "find": " || git fetch --no-tags --depth=1 origin \"${BASE}\"\n",
+  "replace": "\n",
+  "test": "bash linux/scripts/tests/test-lint-gates-workflow.sh",
+  "why": "the lint checkout is shallow, so the audit could not read the base lockfiles"
  }
 ]

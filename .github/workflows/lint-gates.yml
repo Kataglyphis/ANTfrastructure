@@ -72,6 +72,39 @@ on:
           advisory.
         type: string
         default: ''
+      python-static:
+        description: >-
+          Run the locked Ruff and ty in this job too: off, report-only or strict.
+        type: string
+        default: 'off'
+      security-audit:
+        description: >-
+          Audit the lockfiles in this job too. A push and a pull request gate on
+          new HIGH or CRITICAL findings; any other event reports.
+        type: boolean
+        default: false
+      renovate-entrypoint:
+        description: Check the Renovate wrapper and preset in this job too.
+        type: boolean
+        default: false
+      powershell-path:
+        description: >-
+          Lint this file or directory's PowerShell and measure its complexity in
+          this job too. Empty skips both.
+        type: string
+        default: ''
+      powershell-strict:
+        description: Fail when the PowerShell complexity exceeds the shared limits.
+        type: boolean
+        default: true
+      powershell-analyzer-strict:
+        description: Fail on PSScriptAnalyzer warnings and errors; parser failures always fail.
+        type: boolean
+        default: true
+      submodule-pins:
+        description: Check the submodule pins in this job too.
+        type: boolean
+        default: false
       runner:
         description: Runner label; pinned to an OS version, never a moving alias.
         type: string
@@ -84,8 +117,9 @@ jobs:
   lint-gates:
     name: shell + workflow + secret + config gates
     runs-on: ${{ inputs.runner }}
-    timeout-minutes: 20
+    timeout-minutes: 30
     env:
+      LINT_HUB: ${{ inputs.hub-checkout && 'antfrastructure-tools' || 'third_party/ANTfrastructure' }}
       LINT_EXCLUDE: ${{ inputs.exclude }}
       LINT_HUB_CHECKOUT: ${{ inputs.hub-checkout }}
       LINT_RATCHETS: ${{ inputs.ratchets }}
@@ -147,6 +181,68 @@ jobs:
       - name: Script suites
         if: ${{ !cancelled() && inputs.script-suites }}
         run: bash scripts/linux/pre-push-checks.sh --lane
+      # The lanes below share this runner instead of taking one each: docs/one-lint-job.md
+      - name: Python static analysis
+        if: ${{ !cancelled() && inputs.python-static != 'off' }}
+        shell: bash
+        env:
+          STATIC_MODE: ${{ inputs.python-static }}
+        run: |
+          set -euo pipefail
+          case "${STATIC_MODE}" in
+            report-only | strict) ;;
+            *) echo "::error::python-static is off, report-only or strict, not '${STATIC_MODE}'"; exit 1 ;;
+          esac
+          # ty resolves docs/conf.py's theme import from the hub's pinned DocumANTation.
+          git -C "${LINT_HUB}" submodule update --init --depth 1 -- third_party/DocumANTation
+          bash "${LINT_HUB}/linux/scripts/python-static.sh" --root "${GITHUB_WORKSPACE}" --path . "--${STATIC_MODE}"
+      - name: Security audit
+        if: ${{ !cancelled() && inputs.security-audit }}
+        shell: bash
+        env:
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: |
+          set -euo pipefail
+          args=(--mode report)
+          # A new branch's before commit is all zeros, and a schedule or dispatch has none.
+          if [ -n "${BASE//0/}" ]; then
+            git cat-file -e "${BASE}^{commit}" 2>/dev/null || git fetch --no-tags --depth=1 origin "${BASE}"
+            args=(--mode gate --base "${BASE}")
+          fi
+          bash "${LINT_HUB}/linux/scripts/security-audit.sh" --root . "${args[@]}" --output logs/code-quality/security-audit.json
+      - name: Renovate entrypoint
+        if: ${{ !cancelled() && inputs.renovate-entrypoint }}
+        shell: bash
+        run: python3 "${LINT_HUB}/linux/scripts/verify_renovate_entrypoint.py" "${GITHUB_WORKSPACE}"
+      - name: PowerShell lint and complexity
+        if: ${{ !cancelled() && inputs.powershell-path != '' }}
+        shell: pwsh
+        env:
+          LINT_PATH: ${{ inputs.powershell-path }}
+          LINT_STRICT: ${{ inputs.powershell-strict }}
+          LINT_ANALYZER_STRICT: ${{ inputs.powershell-analyzer-strict }}
+        run: |
+          $gate = Join-Path $env:LINT_HUB 'windows/scripts/Invoke-ConsumerLint.ps1'
+          & $gate -Path $env:LINT_PATH -Root $env:GITHUB_WORKSPACE -Strict:($env:LINT_STRICT -eq 'true') -FailOnAnalyzer:($env:LINT_ANALYZER_STRICT -eq 'true')
+      - name: Submodule pins sit at their recorded, restorable commits
+        if: ${{ !cancelled() && inputs.submodule-pins }}
+        shell: pwsh
+        env:
+          ANTFRASTRUCTURE_PIN_CHECK_REPO_ROOT: ${{ github.workspace }}
+        run: |
+          $suite = Join-Path $env:LINT_HUB 'shared/windows/tests/Submodule.Pins.Tests.ps1'
+          & (Join-Path $env:LINT_HUB '.github/actions/run-pester-suite/Invoke-PesterSuite.ps1') -Path $suite
+          exit $LASTEXITCODE
+      - name: Save the reports of the checks above
+        if: ${{ always() && (inputs.python-static != 'off' || inputs.security-audit || inputs.powershell-path != '') }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: quality-reports-${{ github.run_id }}
+          path: |
+            logs/code-quality/python-static/*.txt
+            logs/code-quality/security-audit.json
+            logs/code-quality/complexity/*.json
+          if-no-files-found: error
 
       - name: Save duplication report
         if: ${{ always() && inputs.code-dupes-report }}
