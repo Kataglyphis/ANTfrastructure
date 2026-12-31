@@ -47,7 +47,8 @@ pwsh -File windows\scripts\host\Repair-WslDisk.ps1 -Watch
 ```
 
 One watch runs at a time. Never kill it: an interrupted compaction can hang. While one hangs, the watch
-cannot shorten the list.
+cannot shorten the list. The watch writes its log itself: with a redirect from outside, the build that
+started it would wait for its end.
 
 If the list stays above 75 %, join pieces too. Install the task once from an elevated PowerShell 7. It
 can only run `defrag` on this one file:

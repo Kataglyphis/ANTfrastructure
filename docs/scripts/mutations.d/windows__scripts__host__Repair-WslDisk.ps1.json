@@ -138,8 +138,8 @@
  {
   "id": "host.wsl-watch-detached-hidden",
   "target": "windows/scripts/host/Repair-WslDisk.ps1",
-  "find": "'-Watch', '-VhdxPath'",
-  "replace": "'-Compact', '-VhdxPath'",
+  "find": " -Watch -VhdxPath $(",
+  "replace": " -Compact -VhdxPath $(",
   "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only Host.WslDiskRepair.Tests.ps1",
   "why": "a single compaction does not watch over a build of hours"
  },
@@ -166,5 +166,13 @@
   "replace": "if ($false) { Invoke",
   "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only Host.WslDiskRepair.Tests.ps1",
   "why": "while a region is open, part of the disk is missing"
+ },
+ {
+  "id": "host.wsl-watch-child-writes-its-log",
+  "target": "windows/scripts/host/Repair-WslDisk.ps1",
+  "find": " *> $($quoted[2])",
+  "replace": "",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only Host.WslDiskRepair.Tests.ps1",
+  "why": "the log the caller names would never exist"
  }
 ]

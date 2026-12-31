@@ -23,6 +23,18 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+## 2026-12-31 — Three waits leave the Linux chain
+
+- Installing one target package took about 55 s on arm64 and riscv64, because each apt query parsed the lists of
+  every arch again. In the full build of 2026-12-20, `ffmpeg/install-deps` ran 24 minutes on arm64 and 79 seconds on
+  amd64. `_cross_apt` keeps apt's parsed index on the cache mount.
+- The compiler stage waited 134 s for gpg's first contact with the key server, on 2026-12-20 and on 2026-12-31. GCC's
+  signing keys now come over plain HTTPS, and gpg's own fetch is the fallback. The accepted fingerprints are unchanged.
+- The watch over the WSL disk's piece list held its caller for the full 120 s, and the chain then warned that it had not
+  started, although it ran. Its log redirect handed the caller's pipes to the watch. The watch now writes its log itself.
+- GCC compiled on 15 of 32 cores: the cap reserved 2500 MB per job, while 14 compilers together used 9.1 GB at most. It
+  is 1200 now, which gives 31 jobs there.
+
 ## 2026-12-31 — The dartdoc guide parser moves to markdown-it-py 4.4.0
 
 - `quality/dartdoc` pins 4.4.0. The published image carries 4.2.0, so a guide-rendering docs site needs the image that the next

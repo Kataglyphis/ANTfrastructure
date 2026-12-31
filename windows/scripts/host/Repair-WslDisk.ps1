@@ -123,8 +123,10 @@ function Start-DetachedWatch {
     param([string]$ScriptPath, [string]$Path, [string]$LogDir)
     $null = New-Item -ItemType Directory -Force -Path $LogDir
     $log = Join-Path $LogDir "wsl-disk-watch-$(Get-Date -Format 'yyyyMMdd-HHmmss').log"
-    Start-Process -FilePath (Join-Path $PSHOME 'pwsh.exe') -WindowStyle Hidden -WorkingDirectory $LogDir -RedirectStandardOutput $log -RedirectStandardError "$log.err" -ArgumentList @(
-        '-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', "`"$ScriptPath`"", '-Watch', '-VhdxPath', "`"$Path`"")
+    # The child writes its own log: a redirect here hands it the caller's pipes, and a WSL caller then waits for the watch to end.
+    $quoted = $ScriptPath, $Path, $log | ForEach-Object { "'$($_ -replace "'", "''")'" }
+    Start-Process -FilePath (Join-Path $PSHOME 'pwsh.exe') -WindowStyle Hidden -WorkingDirectory $LogDir -ArgumentList @(
+        '-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-Command', "`"& $($quoted[0]) -Watch -VhdxPath $($quoted[1]) *> $($quoted[2])`"")
     Write-Host "The watch over the piece list runs beside the build: $log"
 }
 

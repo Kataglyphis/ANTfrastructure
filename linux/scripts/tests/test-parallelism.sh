@@ -104,4 +104,12 @@ t_assert_ok bash -c 'set -euo pipefail
   CGROUP_ROOT="${d}" _cgroup_mem_remaining_mb >/dev/null
   rm -rf "${d}"'
 
+t_case "GCC gets nearly every core of a 32-core host with 38 GB"
+_gcc_mb="$(sed -n 's/^: "${GCC_BUILD_MB_PER_JOB:=\([0-9]*\)}"$/\1/p' "${TESTS_DIR}/../02-toolchain/build-gcc.sh")"
+t_assert_eq "31" "$(
+  detect_available_cores() { printf '32'; }
+  _usable_mem_mb() { printf '38000'; }
+  mem_capped_jobs "${_gcc_mb}" 32
+)" "2500 MB per job left half of the cores idle: 14 compilers together used 9.1 GB"
+
 t_summary

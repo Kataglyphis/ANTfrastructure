@@ -91,10 +91,12 @@ Describe 'Repair-WslDisk watches the list beside a build' {
     }
 
     It 'starts apart from the build that asked for it, and names its log' {
-        Set-Item -Path function:local:Start-Process -Value { param($FilePath, $WindowStyle, $WorkingDirectory, $RedirectStandardOutput, $RedirectStandardError, $ArgumentList) $script:started = $ArgumentList -join ' '; $script:log = $RedirectStandardOutput; $script:style = $WindowStyle }
+        Set-Item -Path function:local:Start-Process -Value { param($FilePath, $WindowStyle, $WorkingDirectory, $ArgumentList) $script:started = $ArgumentList -join ' '; $script:style = $WindowStyle }
         $logs = Join-Path ([IO.Path]::GetTempPath()) "wsl-watch-$PID"
-        try { $said = Start-DetachedWatch -ScriptPath '\\wsl.localhost\U\my hub\R.ps1' -Path 'C:\my wsl\ext4.vhdx' -LogDir $logs 6>&1 } finally { [IO.Directory]::Delete($logs) }
-        Assert-Match '-File "\\\\wsl.localhost\\U\\my hub\\R.ps1" -Watch -VhdxPath "C:\\my wsl\\ext4.vhdx"$' $script:started
+        try { $said = Start-DetachedWatch -ScriptPath '\\wsl.localhost\U\it''s my hub\R.ps1' -Path 'C:\my wsl\ext4.vhdx' -LogDir $logs 6>&1 } finally { [IO.Directory]::Delete($logs) }
+        # The fake takes no redirect parameter: with one, the child would hold a WSL caller's pipes until it ends.
+        Assert-Match "-Command `"& '\\\\wsl.localhost\\U\\it''s my hub\\R.ps1' -Watch -VhdxPath 'C:\\my wsl\\ext4.vhdx' \*> '(?<log>.+)'`"`$" $script:started
+        $script:log = [regex]::Match($script:started, "\*> '(?<log>.+)'").Groups['log'].Value
         Assert-Equal 'Hidden' $script:style
         Assert-True ("$said".EndsWith($script:log)) 'the caller learns where the log is'
     }

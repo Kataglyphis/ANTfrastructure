@@ -46,3 +46,15 @@ lives until its own upload ends, so the next one cannot start. Then the complete
 index.
 
 Set `CROSS_RUNTIME_DEFER_PUBLISH=1` instead. The chain ends after its gates, and the upload runs on its own.
+
+## Waits that look like work
+
+Each of these once cost minutes in every run, with an idle CPU. Look for the next one in the stage's
+`resources-*.csv`: a long step with a mean CPU below 10 %.
+
+| Wait | Cause | What the chain does |
+|---|---|---|
+| Each target package takes about a minute to install | Ubuntu's image turns apt's parsed index off (`docker-clean`), so every query parses the lists of all arches | `cross-apt.sh` calls apt through `_cross_apt`, which keeps the index on the `/var/cache/apt` mount. Without that mount it changes nothing, so no layer holds an index |
+| The compiler stage stops at `Importing GCC release signing key` | gpg's own first contact with a key server waits over two minutes | `build-gcc.sh` fetches the key over plain HTTPS; gpg's fetch is the fallback. The accepted fingerprints decide, not the source |
+| GCC compiles on half of the cores | The cap reserved 2500 MB per job; 14 compilers together used 9.1 GB, the system included | `GCC_BUILD_MB_PER_JOB` is 1200; the [compile governor](build-parallelism-memory-tuning.md#the-compile-governor) still admits by free memory |
+| The chain waits two minutes for the [disk watch](wsl-disk-repair.md) | A log redirect hands the caller's pipes to the detached process | The watch writes its log itself |

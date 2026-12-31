@@ -325,6 +325,16 @@ cross_prepare_foreign_arch() {
   cross_prepare_apt_sources_for_target
 }
 
+# Ubuntu's image empties apt's index cache, so every query re-parses each arch's lists; only on the cache mount, never in a layer: docs/family-run.md#waits-that-look-like-work
+_cross_apt() {
+  local tool="$1"
+  shift
+  if mountpoint -q /var/cache/apt 2>/dev/null; then
+    set -- -o Dir::Cache::pkgcache=pkgcache.cross -o Dir::Cache::srcpkgcache=srcpkgcache.cross "$@"
+  fi
+  "${tool}" "$@"
+}
+
 cross_package_has_install_candidate() {
   local pkg="${1:-}"
   local candidate=""
@@ -332,7 +342,7 @@ cross_package_has_install_candidate() {
   [ -n "${pkg}" ] || return 1
 
   # Not `apt-cache show`: it returns metadata for packages apt cannot install here.
-  candidate="$(apt-cache policy "${pkg}" 2>/dev/null | awk '/^[[:space:]]*Candidate:/ { print $2; exit }')"
+  candidate="$(_cross_apt apt-cache policy "${pkg}" 2>/dev/null | awk '/^[[:space:]]*Candidate:/ { print $2; exit }')"
   if [ -n "${candidate}" ] && [ "${candidate}" != "(none)" ]; then return 0; fi
   return 1
 }
@@ -357,7 +367,7 @@ cross_resolve_target_package() {
 # A retry must never buy a package by removing the toolchain, e.g. gfortran:amd64 replacing gcc:arm64.
 _apt_install_would_remove() {
   local plan
-  plan="$(apt-get install -s -y --no-install-recommends "$1" 2>/dev/null)" || return 1
+  plan="$(_cross_apt apt-get install -s -y --no-install-recommends "$1" 2>/dev/null)" || return 1
   if grep -q '^Remv ' <<<"${plan}"; then return 0; fi
   return 1
 }
@@ -369,7 +379,7 @@ install_host_packages() {
     cross_pin_foreign_libgcc \
       || { echo "install_host_packages: foreign libgcc-s1 pin failed; this host install would break it" >&2; return 1; }
   fi
-  if apt-get install -y --no-install-recommends "$@"; then
+  if _cross_apt apt-get install -y --no-install-recommends "$@"; then
     return 0
   fi
   # One renamed package fails the whole transaction, and callers `|| true` it, so retry per package.
@@ -381,7 +391,7 @@ install_host_packages() {
       _destructive+=("${pkg}")
       continue
     fi
-    apt-get install -y --no-install-recommends "${pkg}" >/dev/null 2>&1 || _skipped+=("${pkg}")
+    _cross_apt apt-get install -y --no-install-recommends "${pkg}" >/dev/null 2>&1 || _skipped+=("${pkg}")
   done
   [ "${#_skipped[@]}" -eq 0 ] || echo "WARN: skipped unavailable host packages: ${_skipped[*]}" >&2
   [ "${#_destructive[@]}" -eq 0 ] || \
@@ -417,7 +427,7 @@ cross_package_status_present() {
 _cross_install_target_batch() {
   (
     set -o pipefail
-    apt-get install -y --no-install-recommends "$@" 2>&1 \
+    _cross_apt apt-get install -y --no-install-recommends "$@" 2>&1 \
       | cross_filter_known_foreign_postinst_noise
   )
 }
@@ -451,7 +461,7 @@ _cross_retry_target_packages() {
 
 # <arch> <version>: 0 when that arch's index offers libgcc-s1 at the version.
 _cross_libgcc_offered() {
-  apt-cache madison "libgcc-s1:$1" 2>/dev/null | awk -F'|' -v want="$2" '{ gsub(/ /, "", $2) } $2 == want { found = 1 } END { exit !found }'
+  _cross_apt apt-cache madison "libgcc-s1:$1" 2>/dev/null | awk -F'|' -v want="$2" '{ gsub(/ /, "", $2) } $2 == want { found = 1 } END { exit !found }'
 }
 
 # <newest> <host arch> <arch>...: the newest version the host and every foreign index offer, else <newest> so the install fails loudly.
@@ -463,7 +473,7 @@ _cross_libgcc_common_version() {
       _cross_libgcc_offered "${arch}" "${version}" || continue 2
     done
     if [ -z "${best}" ] || dpkg --compare-versions "${version}" gt "${best}"; then best="${version}"; fi
-  done < <({ printf '%s\n' "${newest}"; apt-cache madison "libgcc-s1:${host}" 2>/dev/null | awk -F'|' '{ gsub(/ /, "", $2); print $2 }'; } | sort -u)
+  done < <({ printf '%s\n' "${newest}"; _cross_apt apt-cache madison "libgcc-s1:${host}" 2>/dev/null | awk -F'|' '{ gsub(/ /, "", $2); print $2 }'; } | sort -u)
   printf '%s' "${best:-${newest}}"
 }
 
@@ -520,7 +530,7 @@ cross_pin_foreign_libgcc() {
   host_ver="$(dpkg-query -W -f='${Version}' "libgcc-s1:${host_arch}" 2>/dev/null)" || return 0
   if [ -z "${host_ver}" ]; then return 0; fi
   newest="${host_ver}"
-  host_cand="$(apt-cache policy "libgcc-s1:${host_arch}" 2>/dev/null | awk '/^[[:space:]]*Candidate:/ { print $2; exit }')"
+  host_cand="$(_cross_apt apt-cache policy "libgcc-s1:${host_arch}" 2>/dev/null | awk '/^[[:space:]]*Candidate:/ { print $2; exit }')"
   if [ -n "${host_cand}" ] && [ "${host_cand}" != "(none)" ] && dpkg --compare-versions "${host_cand}" gt "${host_ver}"; then
     newest="${host_cand}"
   fi
@@ -536,7 +546,7 @@ cross_pin_foreign_libgcc() {
     specs+=("libgcc-s1:${arch}=${version}")
     if [ -n "${base}" ]; then specs+=("${base}:${arch}=${version}"); fi
   done
-  apt-get install -y --no-install-recommends "${flags[@]}" "${specs[@]}"
+  _cross_apt apt-get install -y --no-install-recommends "${flags[@]}" "${specs[@]}"
 }
 
 install_target_packages() {
@@ -572,7 +582,7 @@ install_target_packages() {
     return $?
   fi
 
-  apt-get install -y --no-install-recommends "${pkgs[@]}"
+  _cross_apt apt-get install -y --no-install-recommends "${pkgs[@]}"
 }
 
 install_optional_target_packages() {
