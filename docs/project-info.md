@@ -242,7 +242,8 @@ network access. In the image it downloads nothing: the image's `python3` carries
 sphinx-book-theme, myst-parser, sphinx-design and Pygments, so `docs/.venv` sees that interpreter's
 site-packages through a `.pth`, and only the vendored theme goes into it, editable, with
 `--offline --no-deps --no-build-isolation`. A requirement of the theme the image does not meet
-stops the build and is named. CI without the image refuses; a workstation without it runs
+stops the build and is named. CI without the image refuses, except
+[a pull request's Markdown site](docs-site-structure.md#a-pull-requests-markdown-site); that one and a workstation run
 `uv sync --locked` from `docs/pyproject.toml` and the committed `docs/uv.lock`, using
 `docs/.venv`. Update dependencies with `uv lock --project docs`; the next local build checks the lock.
 A DocumANTation pin that moves the theme between a static and a dynamic version needs that relock too

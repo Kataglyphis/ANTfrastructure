@@ -29,6 +29,12 @@
   fast on a 4-core runner and on a workstation ([quick-and-full-tests.md](docs/quick-and-full-tests.md#how-many-tests-run-at-once)).
   Without the option nothing changes.
 
+## 2026-12-31 — A pull request checks its Markdown docs without the image
+
+- `build-docs.yml` builds a pull request's `builder: markdown` site on the runner, from `versions.env` and `docs/uv.lock`. The
+  image's pull had taken 471 s for a build of 20 s ([docs-site-structure.md](docs/docs-site-structure.md#a-pull-requests-markdown-site)).
+- A published site is still built in the image, and so is one with an API reference.
+
 ## 2026-12-31 — Five patch records follow their upstream
 
 - 178 is fixed upstream: Dawn made the functions behind Tint's tables `constexpr`. The patch stays until IREE takes that Dawn.
