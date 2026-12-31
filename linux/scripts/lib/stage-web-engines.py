@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Stage the image's OpenCV.js, LiteRT.js and IREE runtime under <engine>/<hash>/ with a manifest. See docs/web-ai-runtimes.md#choosing-an-engine-in-an-app"""
+"""Stage the image's browser engines beside ONNX Runtime Web under <engine>/<hash>/ with a manifest. See docs/web-ai-runtimes.md#choosing-an-engine-in-an-app"""
 
 from __future__ import annotations
 
@@ -82,7 +82,21 @@ def iree(source: Path) -> tuple[str | None, dict[str, Files]]:
         for build in ("simd", "threads")}
 
 
-ENGINES = {"opencv": opencv, "litert": litert, "iree": iree}
+def executorch(source: Path) -> tuple[str | None, dict[str, Files]]:
+    root = source / "executorch-web"
+    texts = {"LICENSE": read(root / "LICENSE"), **notices(root)}
+    return read(root / "VERSION").decode().strip(), {
+        build: {**texts, **{name: read(root / build / name) for name in ("executorch-web.js", "executorch-web.wasm")}}
+        for build in ("simd", "threads", "simd-relaxed", "threads-relaxed", "webgpu")}
+
+
+def tvm(source: Path) -> tuple[str | None, dict[str, Files]]:
+    """Only the script: a model that compile-tvm-web.py wrote brings the runtime along."""
+    root = source / "tvm-web"
+    return read(root / "VERSION").decode().strip(), {"runtime": {"tvmjs.js": read(root / "tvmjs.js"), "LICENSE": read(root / "LICENSE"), **notices(root)}}
+
+
+ENGINES = {"opencv": opencv, "litert": litert, "iree": iree, "executorch": executorch, "tvm": tvm}
 
 
 def describe(engine: str, build: str, files: Files) -> dict[str, Any]:

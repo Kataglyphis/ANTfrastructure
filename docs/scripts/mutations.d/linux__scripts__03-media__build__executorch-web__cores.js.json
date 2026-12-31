@@ -1,0 +1,10 @@
+[
+ {
+  "id": "lib.executorch-web-thread-count",
+  "target": "linux/scripts/03-media/build/executorch-web/cores.js",
+  "find": "() => Module['threads'] || 1",
+  "replace": "() => navigator.hardwareConcurrency",
+  "test": "bash linux/scripts/tests/test-executorch-web.sh",
+  "why": "ExecuTorch starts a thread per reported core, and waits for ever for one the pool does not hold"
+ }
+]

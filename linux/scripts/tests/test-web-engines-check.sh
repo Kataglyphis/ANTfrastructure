@@ -59,18 +59,18 @@ web_engines_stage() {
   t_assert_eq 0 "${rc}" "${out}"
 }
 
-mkdir "${w}/models" "${w}/wrong-models"
-printf threads | tee "${w}/models/threads.vmfb" > "${w}/wrong-models/simd.vmfb"
-printf simd | tee "${w}/models/simd.vmfb" > "${w}/wrong-models/threads.vmfb"
+mkdir -p "${w}/models/iree" "${w}/wrong-models/iree"
+printf threads | tee "${w}/models/iree/threads.vmfb" > "${w}/wrong-models/iree/simd.vmfb"
+printf simd | tee "${w}/models/iree/simd.vmfb" > "${w}/wrong-models/iree/threads.vmfb"
 t_case "the stand-ins stage like the image's engines"
 web_engines_stage stage-web-engines --engine opencv --engine iree --source "${w}/lib"
 cp -R "${w}/site" "${w}/bent"
 for f in "${w}"/bent/opencv/*/opencv.js; do printf '\n' >> "${f}"; done
 
-web_engines_check isolated site --iree-models "${w}/models" --require opencv/cpu,iree/cpu &
-web_engines_check plain site --iree-models "${w}/models" --plain --require opencv/cpu,iree/cpu &
+web_engines_check isolated site --models "${w}/models" --require opencv/cpu,iree/cpu &
+web_engines_check plain site --models "${w}/models" --plain --require opencv/cpu,iree/cpu &
 web_engines_check modelless site --require iree/cpu &
-web_engines_check swapped site --iree-models "${w}/wrong-models" &
+web_engines_check swapped site --models "${w}/wrong-models" &
 web_engines_check lacking site --require ort/npu &
 web_engines_check changed bent &
 wait

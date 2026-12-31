@@ -6,6 +6,6 @@ source "${TESTS_DIR}/test-harness.sh"
 # test-deps: shared/web/javascript/ort-web-loader.mjs linux/scripts/*.js linux/scripts/tests/web-engines-cases.mjs linux/scripts/tests/web-world.mjs
 
 t_skip_unless "node with WebCrypto (19 and later)" node -e 'process.exit(globalThis.crypto && crypto.subtle ? 0 : 1)'
-t_node_cases "an app's engine choice" "choices probe plan opencv files litert iree ort" "${TESTS_DIR}/web-engines-cases.mjs"
+t_node_cases "an app's engine choice" "choices probe plan opencv files litert iree executorch tvm ort" "${TESTS_DIR}/web-engines-cases.mjs"
 
 t_summary

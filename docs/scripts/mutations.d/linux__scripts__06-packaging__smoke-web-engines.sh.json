@@ -18,9 +18,65 @@
  {
   "id": "image-acceptance.web-engine-iree-gpu",
   "target": "linux/scripts/06-packaging/smoke-web-engines.sh",
-  "find": "  web_smoke_said webgpu \"iree/gpu: computes (webgpu, simd)\" || failed=1\n",
+  "find": "  web_smoke_said webgpu \"iree/gpu: computes (webgpu, simd)\" \"executorch/gpu: computes (webgpu, webgpu)\" \"tvm/gpu: computes (webgpu, runtime)\" || failed=1\n",
   "replace": "",
   "test": "bash linux/scripts/tests/test-smoke-web-engines.sh",
   "why": "without this line a compiler that lost its WebGPU target ships green"
+ },
+ {
+  "id": "image-acceptance.web-engine-chat",
+  "target": "linux/scripts/06-packaging/smoke-web-engines.sh",
+  "find": "  web_smoke_said chat-webgpu \"answers (webgpu, threads, wllama.wasm)\" || failed=1\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-smoke-web-engines.sh",
+  "why": "llama.cpp on the GPU would go out unchecked"
+ },
+ {
+  "id": "image-acceptance.web-engine-tvm-compile",
+  "target": "linux/scripts/06-packaging/smoke-web-engines.sh",
+  "find": "{ cat \"${work}/tvm-${target}\" >&2; failed=1; }",
+  "replace": "cat \"${work}/tvm-${target}\" >&2",
+  "test": "bash linux/scripts/tests/test-smoke-web-engines.sh",
+  "why": "a compiler that fails for one target must fail the gate"
+ },
+ {
+  "id": "image-acceptance.web-engine-older-chat",
+  "target": "linux/scripts/06-packaging/smoke-web-engines.sh",
+  "find": "  web_smoke_said older-chat-webgpu \"answers (webgpu, threads, wllama-compat.wasm)\" || failed=1\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-smoke-web-engines.sh",
+  "why": "llama.cpp's module for older Safari would go out unchecked"
+ },
+ {
+  "id": "image-acceptance.web-engine-older-gpu",
+  "target": "linux/scripts/06-packaging/smoke-web-engines.sh",
+  "find": " --browser webgpu --older --require ort/gpu,",
+  "replace": " --browser webgpu --older --require ",
+  "test": "bash linux/scripts/tests/test-smoke-web-engines.sh",
+  "why": "an engine whose GPU build came to need JSPI would only be noted"
+ },
+ {
+  "id": "image-acceptance.web-engine-relaxed-simd",
+  "target": "linux/scripts/06-packaging/smoke-web-engines.sh",
+  "find": "  web_smoke_relaxed || failed=1\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-smoke-web-engines.sh",
+  "why": "a module Safari before 27.3 cannot compile would ship green, as Chrome runs it"
+ },
+ {
+  "id": "image-acceptance.web-engine-relaxed-dot",
+  "target": "linux/scripts/06-packaging/smoke-web-engines.sh",
+  "find": "(relaxed_|dot_i8x16_i7x16)",
+  "replace": "relaxed_",
+  "test": "bash linux/scripts/tests/test-smoke-web-engines.sh",
+  "why": "the relaxed dot product has no \"relaxed\" in its name"
+ },
+ {
+  "id": "image-acceptance.web-engine-unreadable-module",
+  "target": "linux/scripts/06-packaging/smoke-web-engines.sh",
+  "find": "-o \"${text}\" 2>/dev/null \\\n    || grep",
+  "replace": "-o \"${text}\" 2>/dev/null \\\n    && grep",
+  "test": "bash linux/scripts/tests/test-smoke-web-engines.sh",
+  "why": "a module that cannot be read must not count as free of relaxed SIMD"
  }
 ]

@@ -23,6 +23,9 @@ media_optional_payloads() {
 /usr/local/lib/onnxruntime-web|copy
 /usr/local/lib/opencv-web|copy
 /usr/local/lib/iree-web|copy
+/usr/local/lib/llama-web|copy
+/usr/local/lib/executorch-web|copy
+/usr/local/lib/tvm-web|copy
 PAYLOADS
 }
 

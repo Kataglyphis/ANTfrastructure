@@ -11,24 +11,7 @@ V4L2="subprojects/gst-plugins-good/sys/v4l2"
 
 _SB="$(mktemp -d)"; trap 'rm -rf "${_SB}"' EXIT
 
-# Each hunk's old lines at their old line numbers, with empty lines between them.
-python3 -I - "${_SB}/src" "${PATCHES}"/008-v4l2-*.patch "${PATCHES}"/009-v4l2-*.patch "${PATCHES}"/010-v4l2-*.patch <<'PY'
-import re
-import sys
-from pathlib import Path
-
-for patch in sys.argv[2:]:
-    lines, target = [], None
-    for line in Path(patch).read_text().splitlines():
-        if line.startswith('--- a/'):
-            target = Path(sys.argv[1], line[6:])
-        elif start := re.match(r'@@ -(\d+)', line):
-            lines += [''] * (int(start[1]) - 1 - len(lines))
-        elif target and lines and line[:1] in (' ', '-') and not line.startswith('---'):
-            lines.append(line[1:])
-    target.parent.mkdir(parents=True, exist_ok=True)
-    target.write_text('\n'.join(lines + [''] * 9) + '\n')
-PY
+python3 -I "${TESTS_DIR}/patch-preimage.py" "${_SB}/src" "${PATCHES}"/008-v4l2-*.patch "${PATCHES}"/009-v4l2-*.patch "${PATCHES}"/010-v4l2-*.patch
 git -C "${_SB}/src" init -q
 
 t_case "the GStreamer patcher applies the three v4l2 patches, once"

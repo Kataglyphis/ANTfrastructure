@@ -651,6 +651,71 @@
       "licenseComments": "Obligations: keep-notice, include-text, state-changes, notice-file"
     },
     {
+      "SPDXID": "SPDXRef-Package-Linux-Images-llama.cpp-for-the-browser-wllama-44ebee39",
+      "name": "llama.cpp for the browser (wllama)",
+      "versionInfo": "4.1.0",
+      "downloadLocation": "https://github.com/ngxson/wllama",
+      "filesAnalyzed": false,
+      "supplier": "NOASSERTION",
+      "licenseDeclared": "MIT",
+      "licenseConcluded": "MIT",
+      "copyrightText": "NOASSERTION",
+      "comment": "Image section: Linux Images / Media Layer (Dockerfile.media)",
+      "licenseComments": "Obligations: keep-notice, include-text"
+    },
+    {
+      "SPDXID": "SPDXRef-Package-Linux-Images-ExecuTorch-browser-84474197",
+      "name": "ExecuTorch (browser)",
+      "versionInfo": "v1.7.0",
+      "downloadLocation": "https://github.com/pytorch/executorch",
+      "filesAnalyzed": false,
+      "supplier": "NOASSERTION",
+      "licenseDeclared": "BSD-3-Clause",
+      "licenseConcluded": "BSD-3-Clause",
+      "copyrightText": "NOASSERTION",
+      "comment": "Image section: Linux Images / Media Layer (Dockerfile.media)",
+      "licenseComments": "Obligations: keep-notice, include-text"
+    },
+    {
+      "SPDXID": "SPDXRef-Package-Linux-Images-XNNPACK-cpuinfo-pthreadpool-FP16-FXdiv-FlatBuff-eb4e6526",
+      "name": "XNNPACK, cpuinfo, pthreadpool, FP16, FXdiv, FlatBuffers, pocketfft (in ExecuTorch)",
+      "versionInfo": "ExecuTorch's pins",
+      "downloadLocation": "https://github.com/google/XNNPACK",
+      "filesAnalyzed": false,
+      "supplier": "NOASSERTION",
+      "licenseDeclared": "BSD-3-Clause AND BSD-2-Clause AND MIT AND Apache-2.0",
+      "licenseConcluded": "BSD-3-Clause AND BSD-2-Clause AND MIT AND Apache-2.0",
+      "copyrightText": "NOASSERTION",
+      "comment": "Image section: Linux Images / Media Layer (Dockerfile.media)",
+      "licenseComments": "Obligations: keep-notice, include-text, state-changes, notice-file"
+    },
+    {
+      "SPDXID": "SPDXRef-Package-Linux-Images-Eigen-in-ExecuTorch-f7851c7e",
+      "name": "Eigen (in ExecuTorch)",
+      "versionInfo": "ExecuTorch's pin",
+      "downloadLocation": "https://gitlab.com/libeigen/eigen",
+      "filesAnalyzed": false,
+      "supplier": "NOASSERTION",
+      "licenseDeclared": "MPL-2.0",
+      "licenseConcluded": "MPL-2.0",
+      "copyrightText": "NOASSERTION",
+      "comment": "Image section: Linux Images / Media Layer (Dockerfile.media)",
+      "licenseComments": "Obligations: keep-notice, include-text, offer-source, state-changes | Corresponding source required. Upstream: https://gitlab.com/libeigen/eigen"
+    },
+    {
+      "SPDXID": "SPDXRef-Package-Linux-Images-emdawnwebgpu-c0513cfa",
+      "name": "emdawnwebgpu",
+      "versionInfo": "v20260317.182325",
+      "downloadLocation": "https://github.com/google/dawn",
+      "filesAnalyzed": false,
+      "supplier": "NOASSERTION",
+      "licenseDeclared": "BSD-3-Clause",
+      "licenseConcluded": "BSD-3-Clause",
+      "copyrightText": "NOASSERTION",
+      "comment": "Image section: Linux Images / Media Layer (Dockerfile.media)",
+      "licenseComments": "Obligations: keep-notice, include-text"
+    },
+    {
       "SPDXID": "SPDXRef-Package-Linux-Images-PyAV-8d5bf336",
       "name": "PyAV",
       "versionInfo": "19.1.0",
@@ -3333,6 +3398,31 @@
       "spdxElementId": "SPDXRef-DOCUMENT",
       "relationshipType": "DESCRIBES",
       "relatedSpdxElement": "SPDXRef-Package-Linux-Images-Dawn-Abseil-SPIRV-Tools-SPIRV-Headers-in-IREE-8f31aeb0"
+    },
+    {
+      "spdxElementId": "SPDXRef-DOCUMENT",
+      "relationshipType": "DESCRIBES",
+      "relatedSpdxElement": "SPDXRef-Package-Linux-Images-llama.cpp-for-the-browser-wllama-44ebee39"
+    },
+    {
+      "spdxElementId": "SPDXRef-DOCUMENT",
+      "relationshipType": "DESCRIBES",
+      "relatedSpdxElement": "SPDXRef-Package-Linux-Images-ExecuTorch-browser-84474197"
+    },
+    {
+      "spdxElementId": "SPDXRef-DOCUMENT",
+      "relationshipType": "DESCRIBES",
+      "relatedSpdxElement": "SPDXRef-Package-Linux-Images-XNNPACK-cpuinfo-pthreadpool-FP16-FXdiv-FlatBuff-eb4e6526"
+    },
+    {
+      "spdxElementId": "SPDXRef-DOCUMENT",
+      "relationshipType": "DESCRIBES",
+      "relatedSpdxElement": "SPDXRef-Package-Linux-Images-Eigen-in-ExecuTorch-f7851c7e"
+    },
+    {
+      "spdxElementId": "SPDXRef-DOCUMENT",
+      "relationshipType": "DESCRIBES",
+      "relatedSpdxElement": "SPDXRef-Package-Linux-Images-emdawnwebgpu-c0513cfa"
     },
     {
       "spdxElementId": "SPDXRef-DOCUMENT",

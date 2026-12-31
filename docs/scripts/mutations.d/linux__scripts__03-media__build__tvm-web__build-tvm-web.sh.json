@@ -1,0 +1,26 @@
+[
+ {
+  "id": "lib.tvm-web-npm-scripts",
+  "target": "linux/scripts/03-media/build/tvm-web/build-tvm-web.sh",
+  "find": " ci --ignore-scripts",
+  "replace": " ci",
+  "test": "bash linux/scripts/tests/test-tvm-web.sh",
+  "why": "no package's own script may run in the image build"
+ },
+ {
+  "id": "lib.tvm-web-build-failure",
+  "target": "linux/scripts/03-media/build/tvm-web/build-tvm-web.sh",
+  "find": "  make -C \"${web}\" -j \"$(media_jobs)\" || return $?",
+  "replace": "  make -C \"${web}\" -j \"$(media_jobs)\" || true",
+  "test": "bash linux/scripts/tests/test-tvm-web.sh",
+  "why": "a failed make must not go on to ship older parts"
+ },
+ {
+  "id": "lib.tvm-web-commit",
+  "target": "linux/scripts/03-media/build/tvm-web/build-tvm-web.sh",
+  "find": "\"${TVM_REPO}\" \"${TVM_COMMIT}\"",
+  "replace": "\"${TVM_REPO}\" \"${TVM_REF}\"",
+  "test": "bash linux/scripts/tests/test-tvm-web.sh",
+  "why": "apache/tvm has a branch with the name of the tag, and a clone prefers it"
+ }
+]

@@ -117,13 +117,14 @@ llvm_cross_backend() {
   arch_to_llvm_target "$1" 2>/dev/null
 }
 
-# Native HIP builds need AMDGPU beside the cross-wrapper CPU backends; foreign installs stay narrow.
+# Every tree gets WebAssembly, for TVM's browser models; native HIP builds need AMDGPU beside the CPU backends.
 llvm_cross_build_backends() {
   local target="$1" host targets backend result=""
   host="$(build_arch_oci)" || return $?
   if [ "${target}" != "${host}" ]; then
-    llvm_cross_backend "${target}"
-    return $?
+    backend="$(llvm_cross_backend "${target}")" || return $?
+    printf '%s;WebAssembly' "${backend}"
+    return 0
   fi
   targets="$(arch_list_csv_normalize "${CROSS_TARGETS:-amd64,arm64,riscv64}")" || return $?
   local -a backend_targets=()
@@ -135,7 +136,7 @@ llvm_cross_build_backends() {
       *) result+="${result:+;}${backend}" ;;
     esac
   done
-  printf '%s;AMDGPU' "${result}"
+  printf '%s;AMDGPU;WebAssembly' "${result}"
 }
 
 

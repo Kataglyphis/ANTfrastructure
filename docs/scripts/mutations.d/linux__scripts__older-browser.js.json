@@ -1,0 +1,34 @@
+[
+ {
+  "id": "docs-site.older-browser-jspi",
+  "target": "linux/scripts/older-browser.js",
+  "find": "  delete WebAssembly.Suspending;\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-older-browser.sh",
+  "why": "an engine that still sees JSPI picks the build Safari cannot run"
+ },
+ {
+  "id": "docs-site.older-browser-validate",
+  "target": "linux/scripts/older-browser.js",
+  "find": "!relaxed(bytes) && validate",
+  "replace": "validate",
+  "test": "bash linux/scripts/tests/test-older-browser.sh",
+  "why": "wllama asks for relaxed SIMD by validation"
+ },
+ {
+  "id": "docs-site.older-browser-instantiate",
+  "target": "linux/scripts/older-browser.js",
+  "find": "    if (relaxed(source)) throw new CompileError('no relaxed SIMD here');\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-older-browser.sh",
+  "why": "LiteRT.js asks for relaxed SIMD by starting a tiny module"
+ },
+ {
+  "id": "docs-site.older-browser-range",
+  "target": "linux/scripts/older-browser.js",
+  "find": "(2[89]|3\\d|4[0-7])",
+  "replace": "(29)",
+  "test": "bash linux/scripts/tests/test-older-browser.sh",
+  "why": "the other relaxed opcodes would still pass"
+ }
+]
