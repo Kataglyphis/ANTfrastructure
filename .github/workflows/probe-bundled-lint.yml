@@ -3,6 +3,9 @@ name: Probe bundled lint
 on:
   push:
     branches: [ci/probe-bundled-lint]
+concurrency:
+  group: probe-bundled-lint-${{ github.ref }}
+  cancel-in-progress: true
 permissions:
   contents: read
 jobs:
