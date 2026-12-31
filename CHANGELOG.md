@@ -23,6 +23,12 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+## 2026-12-31 — A pull request checks its Markdown docs without the image
+
+- `build-docs.yml` builds a pull request's `builder: markdown` site on the runner, from `versions.env` and `docs/uv.lock`. The
+  image's pull had taken 471 s for a build of 20 s ([docs-site-structure.md](docs/docs-site-structure.md#a-pull-requests-markdown-site)).
+- A published site is still built in the image, and so is one with an API reference.
+
 ## 2026-12-31 — Four patch records follow their upstream
 
 - 178 is fixed upstream: Dawn made the functions behind Tint's tables `constexpr`. The patch stays until IREE takes that Dawn.

@@ -118,5 +118,21 @@
   "replace": "      )\n    runs-on: ${{ inputs.runner }}\n    timeout-minutes: ${{ inputs.publish-timeout-minutes }}",
   "test": "bash linux/scripts/tests/test-docs-site.sh",
   "why": "without develop pushes the nightly run is the one that publishes develop's site"
+ },
+ {
+  "id": "docs-site.lock-only-on-a-pull-request",
+  "target": ".github/workflows/build-docs.yml",
+  "find": "DOCS_FROM_LOCK: ${{ github.event_name == 'pull_request' && inputs.builder",
+  "replace": "DOCS_FROM_LOCK: ${{ inputs.builder",
+  "test": "bash linux/scripts/tests/test-docs-site.sh",
+  "why": "a published site would come from other versions than the image's"
+ },
+ {
+  "id": "docs-site.lock-checks-out-submodules",
+  "target": ".github/workflows/build-docs.yml",
+  "find": "          submodules: ${{ env.DOCS_FROM_LOCK == 'true' && inputs.submodules || 'false' }}\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-docs-site.sh",
+  "why": "a page that links into a submodule would count as broken"
  }
 ]
