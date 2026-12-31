@@ -11,7 +11,8 @@ Facts for the text:
 
 - `have_sse41` checks `host_machine.cpu_family()`; `have_sse` and `have_sse2` do not.
 - clang-cl accepts `/arch:SSE` and `/arch:SSE2` for aarch64, so both are true there and the x86 resampler is compiled.
-- The error: `xmmintrin.h: error: "This header is only meant to be used on x86 and x64 architecture"`.
+- The error: `immintrin.h: error: "This header is only meant to be used on x86 and x64 architecture"`. On 1.29.2 it names
+  `xmmintrin.h`.
 
 ## Checked
 
