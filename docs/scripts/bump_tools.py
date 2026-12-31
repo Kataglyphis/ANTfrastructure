@@ -322,6 +322,19 @@ def spec_osv_scanner(cur: str) -> SpecResult:
     return v, extras
 
 
+def spec_crane(cur: str) -> SpecResult:
+    tag = bv.gh_latest("google/go-containerregistry")
+    extras = {}
+    if tag != cur and bv.WRITE_MODE:
+        for env_key, asset in [
+            ("CRANE_LINUX_X86_64_SHA256", "go-containerregistry_Linux_x86_64.tar.gz"),
+            ("CRANE_LINUX_ARM64_SHA256", "go-containerregistry_Linux_arm64.tar.gz"),
+            ("CRANE_LINUX_RISCV64_SHA256", "go-containerregistry_Linux_riscv64.tar.gz"),
+        ]:
+            extras[env_key] = bv.asset_sha256("google/go-containerregistry", tag, asset, sums=("checksums.txt",))
+    return tag, extras
+
+
 def spec_rust(cur: str) -> SpecResult:
     return bv.gh_latest("rust-lang/rust").lstrip("v"), {}
 

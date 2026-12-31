@@ -281,7 +281,7 @@ CUDA_INSTALL_COMPAT
 # Measured on an AGX Orin 2026-09-16: 3.5 GB each, and 23 concurrent drove a 61 GB
 # host to 1.1 GB free with swap exhausted.
 CUDA_MB_PER_CICC
-# nvcc --threads assumed when sizing that job count (same file, default 4).
+# nvcc --threads per job, passed to ORT and used to size that job count (same file, default 1).
 # Concurrent cicc is jobs x this, which is what actually bounds memory.
 ONNX_NVCC_THREADS
 # 0 skips the fail-fast disk preflight (build-cross-chain.sh, default 1).

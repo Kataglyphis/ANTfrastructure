@@ -115,7 +115,8 @@ EOF
   --disk-check              Exit 0 when free disk covers what this run's preflight
                             asks, 3 when not; reclaims and builds nothing
   --dry-run                 Print build commands without executing them
-  --push                    Push every stage, the wrappers and the manifest.
+  --push                    Push every stage beside the next one's build, the wrappers
+                            and the manifest (Env CROSS_ASYNC_PUSH=0: inline).
                             A build run needs --push or --no-push.
   --no-push                 Build every stage locally and push nothing. A full
                             chain hands each stage to its child as an OCI layout;
@@ -159,6 +160,9 @@ run_runtime_stage() {
     log "[stage runtime] [DRY RUN] would run build-runtime-manifest.sh ${helper_args[*]}"
     return 0
   fi
+
+  # The package and the wheels name the android image by registry digest, and the freed layouts count for the gate.
+  stage_uploads_finish || { _chain_status_emit runtime failed; return 1; }
 
   # A refusal is a stage failure, or the status file keeps claiming the runtime stage is running.
   _chain_runtime_lane_disk_gate || { _chain_status_emit runtime failed; return 1; }
@@ -257,6 +261,17 @@ _chain_validate_variant() {
   [ -z "${why}" ] || err "${why}"
 }
 
+# A stage reads each of these hours from now; a typo must stop the chain here.
+_chain_validate_knobs() {
+  runtime_wheels_source_mode >/dev/null || exit 2
+  hailo_validate_knobs || exit 2
+  runtime_host_payload_arches >/dev/null || exit 2
+  runtime_push_mode >/dev/null || exit 2
+  stage_uploads_mode >/dev/null || exit 2
+  runtime_gates_check "${TARGET_ARCHES}" || exit 2
+  chain_arch_pipeline_validate || exit 2
+}
+
 _chain_validate_stages() {
   FROM_STAGE_IDX="$(stage_index "${FROM_STAGE}")" || exit 1
   TO_STAGE_IDX="$(stage_index "${TO_STAGE}")" || exit 1
@@ -265,13 +280,7 @@ _chain_validate_stages() {
   fi
 
   _chain_validate_variant
-  # The runtime lane reads it hours from now; a typo must stop the chain here.
-  runtime_wheels_source_mode >/dev/null || exit 2
-  hailo_validate_knobs || exit 2
-  runtime_host_payload_arches >/dev/null || exit 2
-  runtime_push_mode >/dev/null || exit 2
-  runtime_gates_check "${TARGET_ARCHES}" || exit 2
-  chain_arch_pipeline_validate || exit 2
+  _chain_validate_knobs
 
   log "Cross chain: arches=${TARGET_ARCHES} stages=${FROM_STAGE}..${TO_STAGE} repo=${IMAGE_REPO}${CROSS_GPU_VARIANT:+ variant=${CROSS_GPU_VARIANT}} stage_repo=$(cross_stage_repo) final=${FINAL_IMAGE}"
 
@@ -624,6 +633,8 @@ _chain_remove_pidfile() {
 
 # No reaping on EXIT: it would kill the resource-monitor before it writes its summary.
 _chain_on_exit() {
+  # Stages already built still land, so the chain can resume after them.
+  stage_uploads_finish exit || true
   _chain_remove_pidfile
   if declare -F cross_cleanup_local_context_workdir >/dev/null 2>&1; then
     cross_cleanup_local_context_workdir
@@ -742,7 +753,9 @@ main() {
   _chain_disk_preflight
   _chain_start_resource_monitor
   _chain_host_disk_watch
+  stage_uploads_start || err "the stage uploads could not start"
   _chain_run_build_loop
+  stage_uploads_finish || err "a stage built, but its upload failed"
 
   log "Cross chain complete."
 }

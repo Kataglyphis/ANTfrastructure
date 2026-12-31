@@ -528,7 +528,7 @@ The knobs that exist for this lane:
 |---|---|---|
 | `ENABLE_TENSORRT` | `true` in `Dockerfile.nvidia`; the chain sets `false` off amd64 | `false` builds CUDA + cuDNN with no TensorRT anywhere: this lane has no TensorRT route. |
 | `CUDA_INSTALL_COMPAT` | `1` | `0` skips `cuda-compat`, the datacenter forward-compat driver. On a Jetson the driver comes from L4T and the compat `libcuda` can shadow it. |
-| `CUDA_MB_PER_CICC` | `3500` | Memory budget per `cicc` process for the ORT GPU job count. Heavy CUDA files peak at 3.5-6 GB; the average lies, because they are staggered. |
+| `CUDA_MB_PER_CICC` | `3500` | Memory budget per `cicc` process for the ORT GPU [job count](build-resource-monitoring.md#the-cuda-steps-job-count). Heavy CUDA files peak at 3.5-6 GB; the average lies, because they are staggered. |
 | `NVCC_PREPEND_FLAGS` | `-allow-unsupported-compiler` | nvcc rejects the image's GCC 16 by version. Set in `Dockerfile.media` and `Dockerfile.package`. |
 
 `CUDA_ARCHITECTURES` carries `87` (Orin). The list stays ascending for

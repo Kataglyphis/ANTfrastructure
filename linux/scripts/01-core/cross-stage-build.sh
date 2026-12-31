@@ -68,11 +68,17 @@ _cross_salvage_disk_ok() {
   return 1
 }
 
-# --no-push handoff: FROM resolves against the registry, so each child gets its parent as an oci-layout build context.
+# Local handoff: FROM resolves against the registry, so each child gets its parent as an oci-layout build context.
 CROSS_CONTEXT_ROOT="${CROSS_CONTEXT_ROOT:-${XDG_CACHE_HOME:-${HOME:-/root}/.cache}/opencode/cross-stage-contexts}"
 
+# The chain's uploader (lib-stage-uploads.sh), which the single-stage builders never start.
+_cross_stage_uploads_on() {
+  if declare -F stage_uploads_on >/dev/null && stage_uploads_on; then return 0; fi
+  return 1
+}
+
 cross_local_handoff_enabled() {
-  [ "${CROSS_NO_PUSH:-0}" = "1" ] || return 1
+  [ "${CROSS_NO_PUSH:-0}" = "1" ] || _cross_stage_uploads_on || return 1
   [ "${CROSS_LOCAL_CONTEXT_HANDOFF:-1}" = "1" ] || return 1
   declare -F export_image_to_oci_layout >/dev/null 2>&1
 }
@@ -128,9 +134,12 @@ _cross_build_append_push_output() {
       _ancestry_ann="$(ancestry_output_annotations \
         "${_CROSS_STAGE_PARENT_PIN:-}" "${_CROSS_STAGE_PARENT_STAGE:-}")"
     fi
+    # A stage that uploads beside the next one leaves as a layout; the registry gets it from there.
+    local _dest="type=image,name=${tag},push=true"
+    [ -z "${_CROSS_STAGE_LAYOUT:-}" ] || _dest="type=oci,dest=${_CROSS_STAGE_LAYOUT},tar=false"
     # zstd for new layers: push time is the chain's ceiling on a slow uplink.
     _cross_build_append_push_output_result+=(
-      --output "type=image,name=${tag},push=true,compression=${CROSS_LAYER_COMPRESSION:-zstd}${_ancestry_ann}"
+      --output "${_dest},compression=${CROSS_LAYER_COMPRESSION:-zstd}${_ancestry_ann}"
     )
     # Opt-in: the SBOM scanner adds time to every stage.
     if [ -n "${BUILD_ATTEST:-}" ]; then
@@ -471,15 +480,17 @@ _cross_stage_mark_built() {
   fi
 }
 
+# <stage> <arch> <label> <tag> [pin]: records the pin, by default the digest the registry serves.
 _cross_stage_run_capture_pin() {
-  local stage="$1" arch="$2" label="$3" tag="$4"
+  local stage="$1" arch="$2" label="$3" tag="$4" pinned_digest="${5:-}"
 
   local pin_varname
   pin_varname="$(cross_stage_pin_varname "${stage}")"
   [ -z "${pin_varname}" ] && { err "No pin varname for stage: ${stage}"; }
 
-  local pinned_digest
-  pinned_digest="$(retry 5 10 "registry digest for ${tag}" registry_pin_ref "${NERDCTL_BIN:-nerdctl}" "${tag}")"
+  if [ -z "${pinned_digest}" ]; then
+    pinned_digest="$(retry 5 10 "registry digest for ${tag}" registry_pin_ref "${NERDCTL_BIN:-nerdctl}" "${tag}")"
+  fi
   [ -z "${pinned_digest}" ] && { err "Failed to capture digest pin for ${tag}"; }
 
   if cross_stage_is_per_arch "${stage}"; then
@@ -524,6 +535,64 @@ _cross_stage_record_local() {
   return 0
 }
 
+# <args array> <stage> <arch> <label> <parent> <pin>: serves an unpushed parent from its layout; sets _CROSS_STAGE_LAYOUT for this stage's own.
+_cross_stage_uploads_prepare() {
+  local -n _csup_args="$1"
+  local stage="$2" arch="$3" label="$4" parent="$5" pin="$6" dir
+  _CROSS_STAGE_LAYOUT=""
+  _cross_stage_uploads_on || return 0
+  stage_uploads_check || return 1
+  if [ -n "${parent}" ] && [ -n "${pin}" ]; then
+    dir="${CROSS_CONTEXT_WORKDIR}/$(cross_handoff_name "${parent}" "${arch}")"
+    # Only the very image the pin names; keyed by digest, so a miss fails in the registry and never reads a stale tag.
+    if [ "$(oci_layout_digests "${dir}")" = "${pin##*@}" ]; then
+      _csup_args+=(--build-context "${pin}=oci-layout://${dir}")
+      log "[stage ${label}] parent ${pin} from this run's layout ${dir}"
+    fi
+  fi
+  cross_handoff_upload_fits "${stage}" "${arch}" "${label}" || return 0
+  _CROSS_STAGE_LAYOUT="${CROSS_CONTEXT_WORKDIR}/$(cross_handoff_name "${stage}" "${arch}")"
+  rm -rf -- "${_CROSS_STAGE_LAYOUT}"
+  mkdir -p "${_CROSS_STAGE_LAYOUT}"
+}
+
+# <stage> <arch> <label> <tag>: pins the layout's own digest and queues its upload.
+_cross_stage_uploads_record() {
+  local stage="$1" arch="$2" label="$3" tag="$4" digest name
+  if [ -n "${_CROSS_STAGE_LAYOUT:-}" ]; then
+    digest="$(oci_layout_digests "${_CROSS_STAGE_LAYOUT}")"
+    if ! [[ "${digest}" =~ ^sha256:[0-9a-f]{64}$ ]]; then
+      warn "[stage ${label}] its layout ${_CROSS_STAGE_LAYOUT} names ${digest:-no manifest}, not one; nothing to pin"
+      return 1
+    fi
+    name="$(cross_handoff_name "${stage}" "${arch}")"
+    _cross_stage_run_capture_pin "${stage}" "${arch}" "${label}" "${tag}" "${tag%:*}@${digest}" || return 1
+    stage_upload_queue "${name}" "${tag}" || return 1
+  else
+    _cross_stage_run_capture_pin "${stage}" "${arch}" "${label}" "${tag}" || return 1
+  fi
+  cross_handoff_release_parent "${stage}" "${arch}"
+}
+
+# <stage> <arch> <label> <tag>: pins what the registry serves, or the layout whose upload is queued.
+_cross_stage_record_pushed() {
+  if _cross_stage_uploads_on; then
+    _cross_stage_uploads_record "$@"
+    return
+  fi
+  _cross_stage_run_capture_pin "$@"
+}
+
+# <args array> <stage> <arch> <label> <parent> <pin> <push>: the disk check of a local build, or the parent's layout for a pushing one.
+_cross_stage_handoff_prepare() {
+  local stage="$2" arch="$3" label="$4"
+  if [ "$7" -eq 0 ]; then
+    cross_handoff_entry_check "${stage}" "${arch}" "${label}" || return 1
+    return 0
+  fi
+  _cross_stage_uploads_prepare "${@:1:6}"
+}
+
 # cross_stage_run <stage> [arch] [push=1]: push=0 builds against the mutable parent tag and captures no pin.
 cross_stage_run() {
   local stage="$1" arch="${2:-}" push_flag="${3:-1}"
@@ -554,9 +623,7 @@ cross_stage_run() {
   append_script_closure_context build_args "${dockerfile}" || return
 
   # Explicit `|| return 1`: run_parallel_arch_loop's `if !` disables set -e for this call tree.
-  if [ "${push_flag}" -eq 0 ]; then
-    cross_handoff_entry_check "${stage}" "${arch}" "${label}" || return 1
-  fi
+  _cross_stage_handoff_prepare build_args "${stage}" "${arch}" "${label}" "${parent}" "${parent_pin}" "${push_flag}" || return 1
   if [ "${push_flag}" -eq 1 ]; then
     log "[stage ${label}] building ${tag}${parent_pin:+ FROM ${parent_pin}}"
     _cross_stage_run_dispatch "${label}" "${tag}" "${dockerfile}" 1 "${build_args[@]}" || return 1
@@ -574,7 +641,7 @@ cross_stage_run() {
     return 0
   fi
 
-  _cross_stage_run_capture_pin "${stage}" "${arch}" "${label}" "${tag}"
+  _cross_stage_record_pushed "${stage}" "${arch}" "${label}" "${tag}"
 }
 
 # Reads worker pins and built flags back into the parent's arrays; both kinds, since --no-push writes only built.*.

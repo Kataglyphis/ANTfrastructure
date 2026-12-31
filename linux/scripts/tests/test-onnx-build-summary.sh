@@ -109,6 +109,29 @@ t_assert_ok grep -q "NVCC_PREPEND_FLAGS" "${_DF_MEDIA}"
 t_assert_eq "0" "$(sed 's/#.*$//' "${ORT}/30-build-native-nvidia.sh" | grep -cE 'CUDAHOSTCXX|CUDAHOSTCC|ccbin' || true)" \
   "30-build-native-nvidia.sh must not redirect nvcc to another host compiler"
 
+t_case "the CUDA step compiles eight files at once where memory allows, and never more than eight cicc"
+_NV="${ORT}/30-build-native-nvidia.sh"
+_PAR="${TESTS_DIR}/../01-core/parallelism.sh"
+# <usable MB> <threads> [env..]: the job count of the real function over the real memory cap, on 32 cores.
+_cuda_jobs() {
+  local mb="$1" threads="$2"; shift 2
+  env -u PARALLEL_JOBS -u BUILD_MEM_DIVISOR -u CUDA_MB_PER_CICC "$@" bash -c "source '${_PAR}'
+detect_available_cores() { echo 32; }
+_mem_available_mb() { echo ${mb}; }
+$(t_fn_src "${_NV}" onnx_cuda_jobs)
+onnx_cuda_jobs ${threads}"
+}
+t_assert_eq "8" "$(_cuda_jobs 37000 1)" "37 GB hold ten files of one cicc each; eight is the ceiling"
+t_assert_eq "8" "$(_cuda_jobs 200000 1)" "more memory never means more than eight cicc"
+t_assert_eq "4" "$(_cuda_jobs 15000 1)" "15 GB hold four"
+t_assert_eq "2" "$(_cuda_jobs 3000 1)" "one job would take hours"
+t_assert_eq "2" "$(_cuda_jobs 37000 4)" "four threads per file keep the old two jobs"
+t_assert_eq "5" "$(_cuda_jobs 37000 1 BUILD_MEM_DIVISOR=2)" "a second build beside it halves the share"
+t_assert_eq "12" "$(_cuda_jobs 200000 1 PARALLEL_JOBS=12)" "an explicit job count is the caller's"
+t_case "ORT gets the thread count that the job count was sized for"
+t_assert_ok grep -q -e '--nvcc_threads  *"${ONNX_NVCC_THREADS}"' "${_NV}"
+t_assert_ok grep -qx -e 'ONNX_NVCC_THREADS="${ONNX_NVCC_THREADS:-1}"' "${_NV}"
+
 t_case "GenAI's GPU build never asks for TRT-RTX, with or without TensorRT"
 # --use_trt_rtx builds onnxruntime-genai-trt-rtx, which requires onnxruntime-trt-rtx; the chain ORT is onnxruntime-gpu.
 _GENAI="${TESTS_DIR}/../03-media/build/onnxruntime/build/60-build-genai.sh"

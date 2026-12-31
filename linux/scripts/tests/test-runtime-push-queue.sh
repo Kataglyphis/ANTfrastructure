@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# The background wrapper pusher and the parallel runtime gates, with the push stubbed: docs/linux-cross-builds.md#the-wrapper-push-runs-beside-the-next-build; -k knob|queue|lane|lane_killed|wiring|gates|early|early_edges|early_jobs|early_lane picks cases
+# The background wrapper pusher and the parallel runtime gates, with the push stubbed: docs/linux-cross-builds.md#the-wrapper-push-runs-beside-the-next-build; -k knob|queue|errexit|lane|lane_killed|wiring|gates|early|early_edges|early_jobs|early_lane picks cases
 set -u
 TESTS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "${TESTS_DIR}/test-harness.sh"
@@ -230,7 +230,7 @@ runtime_push_wrapper repo:latest-arm64 arm64
 runtime_push_queue_finish && echo "FINISH-RC=0" || echo "FINISH-RC=$?"
 cat "${W}/pushes"')"
 t_assert_contains "${_out}" "FINISH-RC=1"
-t_assert_contains "${_out}" "wrapper push FAILED for: amd64(rc=1)"
+t_assert_contains "${_out}" "push FAILED for: amd64(rc=1)"
 t_assert_contains "${_out}" "end repo:latest-arm64" "one failed upload must not strand the queue behind it"
 t_assert_contains "${_out}" "arch=amd64 done" "the loop survives the failure under errexit"
 
@@ -241,6 +241,20 @@ t_assert_contains "${_out}" "RC2=0"
 t_assert_eq "1" "$(printf '%s\n' "${_out}" | grep -c 'queue drained' || true)"
 }
 
+_section_errexit() {
+t_case "a failed push does not end the pusher's loop while errexit is live"
+_out="$(PUSH_FAIL=amd64 _run '
+mkdir -p "${W}/q"
+printf "repo:latest-amd64\n" > "${W}/q/q.1000000000000000000.amd64"
+printf "repo:latest-arm64\n" > "${W}/q/q.2000000000000000000.arm64"
+: > "${W}/q/closed"
+_runtime_pusher_loop "${W}/q" $$
+cat "${W}/pushes"
+echo "RC=$(cat "${W}/q/rc.amd64")"' || true)"
+t_assert_contains "${_out}" "end repo:latest-arm64"
+t_assert_contains "${_out}" "RC=1"
+}
+
 _section_lane() {
 t_case "a lane that fails still lets the wrappers it built land"
 _out="$(PUSH_GATE=amd64 _run '
@@ -248,7 +262,7 @@ runtime_push_queue_start
 runtime_push_wrapper repo:latest-amd64 amd64
 ( sleep 1; touch "${W}/release" ) &
 exit 1' || true)"
-t_assert_contains "${_out}" "the lane is exiting; the wrappers it built still finish uploading first"
+t_assert_contains "${_out}" "the lane is exiting; the images it built still finish uploading first"
 t_assert_contains "${_out}" "arch=amd64 done"
 t_assert_contains "${_out}" "queue drained: 1 push(es)"
 
@@ -259,7 +273,7 @@ if command -v pgrep >/dev/null 2>&1; then
   _out="$(PUSH_GATE=amd64 _run "${_HELD}"'
 exit 130' || true)"
   t_assert_contains "${_out}" "interrupted (rc 130): stopping the background pusher"
-  t_assert_contains "${_out}" "wrapper push FAILED for: amd64(rc=none)"
+  t_assert_contains "${_out}" "push FAILED for: amd64(rc=none)"
 
   t_case "a lane that ends first stops the gate nobody will read, and leaves nothing behind"
   _lane_rc=0
@@ -366,9 +380,9 @@ t_assert_eq "rc=3 " "$(bash -c 'runtime_wheels_arch_chain() { return 3; }'$'\n'"
 _art="$(t_fn_src "${BRA}" main)" || exit 1
 t_assert_contains "${_art}" 'runtime_push_queue_start || exit $?'
 t_assert_contains "${_art}" 'runtime_push_queue_finish'
-t_assert_contains "$(t_fn_src "${CHAIN}" _chain_validate_stages)" 'runtime_push_mode >/dev/null || exit 2' \
+t_assert_contains "$(t_fn_src "${CHAIN}" _chain_validate_knobs)" 'runtime_push_mode >/dev/null || exit 2' \
   "a typo stops the chain at its start, not at the runtime lane hours later"
-t_assert_contains "$(t_fn_src "${CHAIN}" _chain_validate_stages)" 'runtime_gates_check "${TARGET_ARCHES}" || exit 2'
+t_assert_contains "$(t_fn_src "${CHAIN}" _chain_validate_knobs)" 'runtime_gates_check "${TARGET_ARCHES}" || exit 2'
 t_assert_contains "$(t_fn_src "${CHAIN}" _chain_runtime_failure_report)" '([runtime-gates] above)' "an arch with another build after it may have been gated early"
 t_assert_contains "$(cat "${SCRIPTS}/lib-orchestrator.sh")" 'source "${_LIB_ORCHESTRATOR_DIR}/lib-runtime-push.sh"'
 t_assert_contains "$(cat "${SCRIPTS}/lib-orchestrator.sh")" 'source "${_LIB_ORCHESTRATOR_DIR}/lib-runtime-gates.sh"'
@@ -611,5 +625,5 @@ t_assert_eq "verify-shipped-wrapper verify-shipped-wrapper smoke-runtime-image s
   "$(sed -n 's/^start [a-z0-9]*\.//p' "${_work}/w/gates" | tr '\n' ' ')"
 }
 
-t_sections _section_knob _section_queue _section_lane _section_lane_killed _section_wiring _section_gates _section_early _section_early_edges _section_early_jobs _section_early_lane -- "$@"
+t_sections _section_knob _section_queue _section_errexit _section_lane _section_lane_killed _section_wiring _section_gates _section_early _section_early_edges _section_early_jobs _section_early_lane -- "$@"
 t_summary

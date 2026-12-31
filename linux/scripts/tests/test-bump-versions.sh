@@ -784,6 +784,7 @@ bv_case_windows_ltsc
 bv_case_x265
 
 bv_case_cxxbridge
+bv_case_crane
 bv_case_wasm_bindgen
 
 t_summary

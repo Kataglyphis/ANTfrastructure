@@ -155,6 +155,21 @@ t_assert_contains "${_out}" "raised OxidANT's Cargo.lock holds 2 versions of cxx
 t_assert_contains "${_out}" "raised OxidANT's Cargo.lock holds 0 versions of cxx"
 }
 
+bv_case_crane() {
+t_case "a new crane brings the checksum of each host's archive, and its version keeps the v"
+_out="$(_bv_offline <<'PY'
+asked = {}
+bv.gh_latest = lambda repo: "v0.23.0"
+bv.asset_sha256 = lambda repo, tag, asset, sums=(): asked.setdefault(asset, (repo, tag, *sums)) and asset.split("_")[-1]
+unwritten = bv.spec_crane("v0.22.1")
+bv.WRITE_MODE = True
+print(unwritten, bv.spec_crane("v0.23.0"), bv.spec_crane("v0.22.1"), set(asked.values()), len(asked))
+PY
+)"
+t_assert_contains "${_out}" "('v0.23.0', {}) ('v0.23.0', {}) ('v0.23.0', {'CRANE_LINUX_X86_64_SHA256': '64.tar.gz', 'CRANE_LINUX_ARM64_SHA256': 'arm64.tar.gz', 'CRANE_LINUX_RISCV64_SHA256': 'riscv64.tar.gz'})"
+t_assert_contains "${_out}" "{('google/go-containerregistry', 'v0.23.0', 'checksums.txt')} 3" "one release, three archives, and the release's own list"
+}
+
 bv_case_wasm_bindgen() {
 t_case "WASM_BINDGEN_VERSION is the wasm-bindgen that OxidANT locks, and --write takes its three Linux archives with it (offline)"
 _out="$(_bv_offline <<'PY'
