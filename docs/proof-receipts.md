@@ -2,8 +2,8 @@
 
 A proof receipt is a signed record that the owner's host ran a set of gates on one git tree and
 every gate passed. On the owner's own pull request into `develop`, a receipt for GitHub's merge tree
-lets the `preflight` and `pr-mutations` jobs of `linux-x64.yml` pass in under a minute instead of
-repeating the work. Without one, or with one that does not match, both jobs run in full.
+lets the `preflight`, `script-tests` and `pr-mutations` jobs of `linux-x64.yml` pass in under a minute instead of
+repeating the work. Without one, or with one that does not match, they run in full.
 
 ## Make a receipt
 
@@ -30,7 +30,7 @@ nothing fails. Push the receipts of the current tree by hand with
 
 ## What CI accepts
 
-The first step after the checkout in `preflight` and `pr-mutations` runs `ci-proof-receipt.sh`. It
+The first step after the checkout in `preflight`, `script-tests` and `pr-mutations` runs `ci-proof-receipt.sh`. It
 sets `proved=true` only when all of these hold:
 
 - The event is a pull request into `develop`, from a branch of this repository.
@@ -40,8 +40,8 @@ sets `proved=true` only when all of these hold:
   that yields the same tree keeps it valid; a moved `develop` gives a new tree.
 - Its signature verifies against an SSH signing key on the owner's GitHub account.
 - It was recorded against the gate list that `preflight.sh --list-gates` prints for this tree.
-- Its gates cover the job. For `preflight` that is every listed slug except `mutations`, plus
-  `ci:verify-uv-exports` and `ci:check-webdav-types`. For `pr-mutations` it is a full mutation run,
+- Its gates cover the job. For `preflight` that is every listed slug except `mutations`, the suites
+  included, plus `ci:verify-uv-exports` and `ci:check-webdav-types`. `script-tests` accepts the same receipt. For `pr-mutations` it is a full mutation run,
   or, when the pull request's scope is `selected`, a run of its own selection over the same base tree.
   The base branch's `verify_mutations.py --print-scope` over `HEAD^1...HEAD` gives that scope and its
   `selection_sha256`; a receipt that recorded another scope or digest does not count. A full-scope

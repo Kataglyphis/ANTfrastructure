@@ -122,10 +122,10 @@ into `develop` runs:
 - `submodule-cycles` and `Type-check Sphinx configuration`
 - `verify` (`renovate-entrypoint.yml`) and `audit` (`security-audit.yml`)
 - the path-filtered `actions-selftest.yml`
-- preflight, `pr-mutations` and their `PR verdict`
+- preflight, `script-tests`, `pr-mutations`, `PR verdict`
   ([the pull request check](mutation-gate.md#the-pull-request-check))
 
-A [proof receipt](proof-receipts.md#what-ci-accepts) can stand in for preflight and `pr-mutations`.
+A [proof receipt](proof-receipts.md#what-ci-accepts) can stand in for the first three.
 Only the owner's pull request reads one.
 The mutation shards and the site build skip there by a job-level `if:`.
 They run in `nightly.yml` with the Windows script tests. Its `Nightly verdict` grades the `develop` head.
@@ -140,7 +140,7 @@ verdict scripts. The harness is `run-tests.sh` and `test-harness.sh`. So is
 fixture, a mutation recipe, a census or an `.allow` list is not risky. That is the
 owner's choice: the nightly full run catches a broken one.
 [`pr_risk.py`](../linux/scripts/pr_risk.py) holds the one path list, and both the `PR verdict` job and a local merge script read it. The verdict
-diffs `origin/<base>...HEAD`. On a risky pull request it is red unless `preflight` and
+diffs `origin/<base>...HEAD`. On a risky pull request it is red unless `preflight`, `script-tests` and
 `pr-mutations` ran and succeeded, even if a job was dropped from its `needs`. A diff it
 cannot take counts as risky. Before merging, `pr_risk.py checks` reads `gh pr checks`:
 a risky pull request needs `preflight`, `pr-mutations` and `PR verdict` to pass. A

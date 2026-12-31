@@ -32,10 +32,10 @@
   "why": "a newer develop push must not cancel a nearly complete preflight and eight mutation shards before they produce a verdict"
  },
  {
-  "id": "lib.native-worker-tools-ci-preflight",
+  "id": "lib.native-worker-tools-ci-script-tests",
   "target": ".github/workflows/linux-x64.yml",
-  "find": "      - name: Prepare mandatory native worker tests\n        if: steps.receipt.outputs.proved != 'true'\n        uses: ./.github/actions/native-worker-test-tools\n      # The runner image ships no pytest, and without it every mutation baseline fails unmutated.\n",
-  "replace": "      - name: Prepare mandatory native worker tests\n        if: steps.receipt.outputs.proved != 'true'\n        run: echo tools-omitted\n      # The runner image ships no pytest, and without it every mutation baseline fails unmutated.\n",
+  "find": "      # test-elf-closure and test-python-deb-depends read these GL dispatch libraries from the host.\n      - name: Install the host GL dispatch libraries\n        if: steps.receipt.outputs.proved != 'true'\n        run: bash linux/scripts/install-gl-dispatch-libs.sh\n      - name: Prepare mandatory native worker tests\n        if: steps.receipt.outputs.proved != 'true'\n        uses: ./.github/actions/native-worker-test-tools\n",
+  "replace": "      # test-elf-closure and test-python-deb-depends read these GL dispatch libraries from the host.\n      - name: Install the host GL dispatch libraries\n        if: steps.receipt.outputs.proved != 'true'\n        run: bash linux/scripts/install-gl-dispatch-libs.sh\n      - name: Prepare mandatory native worker tests\n        if: steps.receipt.outputs.proved != 'true'\n        run: echo tools-omitted\n",
   "test": "bash linux/scripts/tests/test-native-worker-tools.sh",
   "why": "Both source-CI lanes must provision the real VM/cache before their mandatory tests.",
   "timeout": 30
@@ -132,10 +132,18 @@
  {
   "id": "linux-lane.pr-verdict-needs-scoped-mutants",
   "target": ".github/workflows/linux-x64.yml",
-  "find": "    needs: [preflight, pr-mutations, mutations, submodule-cycles]\n",
-  "replace": "    needs: [preflight, mutations, submodule-cycles]\n",
+  "find": "    needs: [preflight, script-tests, pr-mutations, mutations, submodule-cycles]\n",
+  "replace": "    needs: [preflight, script-tests, mutations, submodule-cycles]\n",
   "test": "bash linux/scripts/tests/test-hub-nightly.sh",
   "why": "a verdict that does not need the scoped gate is green while its survivors fail"
+ },
+ {
+  "id": "linux-lane.pr-verdict-needs-script-tests",
+  "target": ".github/workflows/linux-x64.yml",
+  "find": "    needs: [preflight, script-tests, pr-mutations, mutations, submodule-cycles]\n",
+  "replace": "    needs: [preflight, pr-mutations, mutations, submodule-cycles]\n",
+  "test": "bash linux/scripts/tests/test-hub-nightly.sh",
+  "why": "a verdict that does not need the suites is green while one of them fails"
  },
  {
   "id": "linux-lane.pr-verdict-name",
@@ -164,8 +172,8 @@
  {
   "id": "linux-lane.proof-receipt-wrapper-from-base",
   "target": ".github/workflows/linux-x64.yml",
-  "find": "        run: git show 'HEAD^1:linux/scripts/ci-proof-receipt.sh' > \"${RUNNER_TEMP}/receipt.sh\" && bash \"${RUNNER_TEMP}/receipt.sh\" preflight",
-  "replace": "        run: cp linux/scripts/ci-proof-receipt.sh \"${RUNNER_TEMP}/receipt.sh\" && bash \"${RUNNER_TEMP}/receipt.sh\" preflight",
+  "find": "        run: git show 'HEAD^1:linux/scripts/ci-proof-receipt.sh' > \"${RUNNER_TEMP}/receipt.sh\" && bash \"${RUNNER_TEMP}/receipt.sh\" preflight || echo 'proved=false' >> \"${GITHUB_OUTPUT}\"\n      # The gates need the versions.env Python",
+  "replace": "        run: cp linux/scripts/ci-proof-receipt.sh \"${RUNNER_TEMP}/receipt.sh\" && bash \"${RUNNER_TEMP}/receipt.sh\" preflight || echo 'proved=false' >> \"${GITHUB_OUTPUT}\"\n      # The gates need the versions.env Python",
   "test": "bash linux/scripts/tests/test-hub-nightly.sh",
   "why": "the pull request's own copy of the receipt check could wave itself through"
  },
@@ -223,6 +231,22 @@
   "find": "        run: bash linux/scripts/preflight-ci.sh\n",
   "replace": "        run: PREFLIGHT_SKIP=mutations bash linux/scripts/preflight.sh\n",
   "test": "bash linux/scripts/tests/test-hub-nightly.sh",
-  "why": "preflight reaches the tier choice only through preflight-ci.sh"
+  "why": "preflight.sh called directly would run every suite again beside the script-tests jobs"
+ },
+ {
+  "id": "script-tests.ci-shares-cover-the-suites",
+  "target": ".github/workflows/linux-x64.yml",
+  "find": "        part: [0, 1]\n",
+  "replace": "        part: [0]\n",
+  "test": "bash linux/scripts/tests/test-hub-nightly.sh",
+  "why": "a share no job runs leaves half the suites unrun, green"
+ },
+ {
+  "id": "script-tests.ci-shares-on-pr",
+  "target": ".github/workflows/linux-x64.yml",
+  "find": "  script-tests:\n    runs-on: ubuntu-26.04\n",
+  "replace": "  script-tests:\n    if: github.event_name != 'pull_request'\n    runs-on: ubuntu-26.04\n",
+  "test": "bash linux/scripts/tests/test-hub-nightly.sh",
+  "why": "a pull request whose suites never ran merges a red one"
  }
 ]

@@ -45,7 +45,7 @@ def verify_subproofs(args: argparse.Namespace, plan: dict[str, Any]) -> tuple[di
     runs = {row["file"]: row["run_id"] for row in plan["workflows"]}
     require(linux["run_id"] == runs["linux-x64.yml"] and windows["run_id"] == runs["windows-x64.yml"], "Subproof run differs")
     require(linux["run_attempt"] == read(args.directory / f"run-{linux['run_id']}.json")["run_attempt"], "Linux attempt differs")
-    for row in [*linux["mutation_jobs"], linux["preflight"]]:
+    for row in [*linux["mutation_jobs"], *linux["script_tests"], linux["preflight"]]:
         job_id = row.get("id", row.get("job_id"))
         require(fingerprint(args.directory / f"source-ci-{job_id}.log") == row["log_sha256"], "Audited Linux log changed")
     require("sha256:" + fingerprint(args.directory / "windows-artifact.zip") == windows["digest"], "Audited Windows archive changed")
@@ -57,8 +57,8 @@ def run(args: argparse.Namespace) -> None:
     linux, windows = verify_subproofs(args, plan)
     rows = [workflow_logs(row, plan, args.directory) for row in plan["workflows"]]
     proof = {"status": "passed-five-source-ci-only", "observed_at": timestamp(), "head": plan["source_revision"],
-             "runs": rows, "linux_unique_mutations": linux["unique_ids"], "linux_suites": linux["preflight"]["suites"],
-             "linux_assertions": linux["preflight"]["assertions"], "native_windows_tests": windows["total"],
+             "runs": rows, "linux_unique_mutations": linux["unique_ids"], "linux_suites": sum(row["suites"] for row in linux["script_tests"]),
+             "linux_assertions": sum(row["assertions"] for row in linux["script_tests"]), "native_windows_tests": windows["total"],
              "native_windows_coverage_floors": len(windows["coverage"]), "security_mode": "gate", "scope_limits": [__doc__],
              "audit_inputs": {str(path): fingerprint(path) for path in (args.dispatch, args.linux, args.windows)}}
     save(args.output, proof)

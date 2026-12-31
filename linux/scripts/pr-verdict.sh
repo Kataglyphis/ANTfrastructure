@@ -18,10 +18,10 @@ pr_risky() {
 
 needs_require pr-verdict 'type == "object" and length > 0' 'the non-empty JSON object toJSON(needs) gives' || exit 2
 risky_red=0
-# A job dropped from needs has no entry to be red, so a risky pull request names the two it must have.
-if pr_risky && ! jq -e '.preflight.result == "success" and .["pr-mutations"].result == "success"' <<<"${NEEDS}" >/dev/null; then
-  printf '::error title=pr-verdict: risky pull request::preflight and pr-mutations must run and succeed, got %s\n' \
-    "$(jq -c '{preflight: .preflight.result, "pr-mutations": .["pr-mutations"].result}' <<<"${NEEDS}")"
+# A job dropped from needs has no entry to be red, so a risky pull request names the three it must have.
+if pr_risky && ! jq -e '.preflight.result == "success" and .["script-tests"].result == "success" and .["pr-mutations"].result == "success"' <<<"${NEEDS}" >/dev/null; then
+  printf '::error title=pr-verdict: risky pull request::preflight, script-tests and pr-mutations must run and succeed, got %s\n' \
+    "$(jq -c '{preflight: .preflight.result, "script-tests": .["script-tests"].result, "pr-mutations": .["pr-mutations"].result}' <<<"${NEEDS}")"
   risky_red=1
 fi
 # pr_shards_red: 1 unless the shards ran green on a scope that failed open, or were skipped on a selected or receipt-proved one.

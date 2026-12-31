@@ -2,10 +2,18 @@
  {
   "id": "linux-lane.ci-preflight-skips-the-slug",
   "target": "linux/scripts/preflight-ci.sh",
-  "find": "PREFLIGHT_SKIP=mutations exec bash \"${_DIR}/preflight.sh\"",
-  "replace": "exec bash \"${_DIR}/preflight.sh\"",
+  "find": "PREFLIGHT_SKIP=mutations,script-tests exec bash \"${_DIR}/preflight.sh\"",
+  "replace": "PREFLIGHT_SKIP=script-tests exec bash \"${_DIR}/preflight.sh\"",
   "test": "bash linux/scripts/tests/test-mutation-gate.sh -k callsites",
   "why": "the whole gate inside the preflight job is what hit its 45-minute timeout on 2026-09-23"
+ },
+ {
+  "id": "linux-lane.ci-preflight-leaves-the-suites",
+  "target": "linux/scripts/preflight-ci.sh",
+  "find": "PREFLIGHT_SKIP=mutations,script-tests exec bash \"${_DIR}/preflight.sh\"",
+  "replace": "PREFLIGHT_SKIP=mutations exec bash \"${_DIR}/preflight.sh\"",
+  "test": "bash linux/scripts/tests/test-preflight-ci.sh",
+  "why": "the suites are the long part; run in both places they cost the pull request twice"
  },
  {
   "id": "linux-lane.ci-safe-pr-runs-selection",
@@ -30,5 +38,13 @@
   "replace": "fi\n",
   "test": "bash linux/scripts/tests/test-preflight-ci.sh",
   "why": "off a pull request preflight runs the unit tier, so the integration suites run once, in their own job"
+ },
+ {
+  "id": "linux-lane.ci-share-runs-the-suites",
+  "target": "linux/scripts/preflight-ci.sh",
+  "find": "if [ -z \"${RUN_TESTS_SHARD:-}\" ]; then\n",
+  "replace": "if true; then\n",
+  "test": "bash linux/scripts/tests/test-preflight-ci.sh",
+  "why": "a share that runs the gates instead leaves the suites unrun, green"
  }
 ]

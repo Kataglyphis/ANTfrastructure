@@ -102,7 +102,7 @@ import yaml
 
 root = Path(sys.argv[1])
 workflow = yaml.safe_load((root / '.github/workflows/linux-x64.yml').read_text())
-for name in ('preflight', 'mutations', 'integration'):
+for name in ('script-tests', 'mutations', 'integration'):
     steps = workflow['jobs'][name]['steps']
     setup = [i for i, s in enumerate(steps) if s.get('uses') == './.github/actions/native-worker-test-tools']
     tests = [i for i, s in enumerate(steps) if any(c in s.get('run', '') for c in ('bash linux/scripts/preflight', 'run-tests.sh'))]
