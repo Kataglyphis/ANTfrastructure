@@ -103,16 +103,21 @@ def node_pins(v: str, keys: tuple[str, str]) -> dict[str, str]:
     return pins
 
 
+def _node_releases() -> list[str]:
+    """nodejs.org's final releases, newest first; its index also lists alphas."""
+    idx = bv.http_json("https://nodejs.org/dist/index.json")
+    return [m[1] for e in idx if (m := re.fullmatch(r"v(\d+\.\d+\.\d+)", e["version"]))]
+
+
 def _same_major_node(cur: str) -> str:
     major = cur.split(".")[0]
-    idx = bv.http_json("https://nodejs.org/dist/index.json")
-    return next(e["version"].lstrip("v") for e in idx if e["version"].lstrip("v").split(".")[0] == major)
+    return next(v for v in _node_releases() if v.split(".")[0] == major)
 
 
 def _node_for(key: str, cur: str) -> str:
     """Node's newest release once the owner approves key's new major, else the newest of the pinned major."""
     if bv.approved(key):
-        return str(bv.http_json("https://nodejs.org/dist/index.json")[0]["version"]).lstrip("v")
+        return _node_releases()[0]
     return bv._same_major_node(cur)
 
 
@@ -320,6 +325,19 @@ def spec_osv_scanner(cur: str) -> SpecResult:
         ]:
             extras[env_key] = bv.asset_sha256("google/osv-scanner", tag, asset, sums=("osv-scanner_SHA256SUMS",))
     return v, extras
+
+
+def spec_crane(cur: str) -> SpecResult:
+    tag = bv.gh_latest("google/go-containerregistry")
+    extras = {}
+    if tag != cur and bv.WRITE_MODE:
+        for env_key, asset in [
+            ("CRANE_LINUX_X86_64_SHA256", "go-containerregistry_Linux_x86_64.tar.gz"),
+            ("CRANE_LINUX_ARM64_SHA256", "go-containerregistry_Linux_arm64.tar.gz"),
+            ("CRANE_LINUX_RISCV64_SHA256", "go-containerregistry_Linux_riscv64.tar.gz"),
+        ]:
+            extras[env_key] = bv.asset_sha256("google/go-containerregistry", tag, asset, sums=("checksums.txt",))
+    return tag, extras
 
 
 def spec_rust(cur: str) -> SpecResult:

@@ -42,6 +42,7 @@ _runtime_finish_stage() { :; }
 run_nerdctl_build() { shift; { printf "BUILD-BEGIN\n"; printf "%s\n" "$@"; printf "BUILD-END\n"; } >> "${BLOG}"; }
 cross_stage_assemble_runtime_helper_args() { local -n _h=$1; _h=(--image x); }
 _chain_runtime_lane_disk_gate() { :; }
+stage_uploads_finish() { printf "UPLOADS-DRAINED\n" >> "${BLOG}"; return "${DRAIN_RC:-0}"; }
 _chain_disk_watch_start() { :; }
 _chain_disk_watch_stop() { :; }
 _chain_status_emit() { printf "STATUS %s %s\n" "$1" "$2" >> "${BLOG}"; }
@@ -142,6 +143,14 @@ _out="$(IMAGE_REPO=repo _run "${_STAGE}")"
 t_assert_contains "${_out}" "STAGE-RC=0"
 t_assert_eq "RUN env NERDCTL_BIN=${NERDCTL_BIN} bash ${_W}/linux/scripts/build-runtime-manifest.sh --image x" "$(grep '^RUN ' "${BLOG}")" "the helper is the only command"
 t_assert_eq "" "$(grep -hE '(^NERDCTL |^)pull ' "${BLOG}" "${NLOG}" || true)" "nothing is pulled into the local store"
+
+t_case "the runtime lane starts only after every stage upload is through"
+t_assert_eq "UPLOADS-DRAINED" "$(grep -E '^(UPLOADS|RUN )' "${BLOG}" | head -1)" "the package names android by registry digest"
+_fresh
+_out="$(DRAIN_RC=1 IMAGE_REPO=repo _run "${_STAGE}")"
+t_assert_contains "${_out}" "STAGE-RC=1"
+t_assert_contains "$(_blog)" "STATUS runtime failed"
+t_assert_eq "" "$(grep '^RUN ' "${BLOG}" || true)" "no lane without its android in the registry"
 
 rm -rf "${_W}" "${_BIN}" "${ROOTFS}"
 t_summary

@@ -318,5 +318,37 @@
   "replace": "",
   "test": "bash linux/scripts/tests/test-runtime-push-queue.sh -k wiring",
   "why": "the runtime lane reads it hours later; a typo must stop the chain at its start"
+ },
+ {
+  "id": "cross-build.stage-upload-runtime-waits",
+  "target": "linux/scripts/build-cross-chain.sh",
+  "find": "  stage_uploads_finish || { _chain_status_emit runtime failed; return 1; }\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-no-push-android-pin.sh",
+  "why": "the package pulls android by registry digest"
+ },
+ {
+  "id": "cross-build.stage-upload-chain-waits",
+  "target": "linux/scripts/build-cross-chain.sh",
+  "find": "  stage_uploads_finish || err \"a stage built, but its upload failed\"\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-stage-uploads.sh -k wiring",
+  "why": "a chain that ends at android must not report success with uploads open"
+ },
+ {
+  "id": "cross-build.stage-upload-exit-drains",
+  "target": "linux/scripts/build-cross-chain.sh",
+  "find": "  stage_uploads_finish exit || true\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-stage-uploads.sh -k wiring",
+  "why": "a failed chain resumes after the stages it already built"
+ },
+ {
+  "id": "cross-build.stage-upload-chain-checks-the-knob",
+  "target": "linux/scripts/build-cross-chain.sh",
+  "find": "  stage_uploads_mode >/dev/null || exit 2\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-stage-uploads.sh -k wiring",
+  "why": "a typo must stop the chain before the first build"
  }
 ]

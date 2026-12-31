@@ -1142,7 +1142,7 @@ cannot reopen the path where the guess pulled a distro
 
 **Cause.** Heavy CUDA translation units are staggered, so the average RSS hides the peak.
 
-**Fix.** `CUDA_MB_PER_CICC` (default 3500) sizes the GPU job count against the peak. Raise it before adding swap.
+**Fix.** `CUDA_MB_PER_CICC` (default 3500) sizes the GPU [job count](build-resource-monitoring.md#the-cuda-steps-job-count) against the peak. Raise it before adding swap.
 
 ### GCC 16.2 segfaults in a module unit's constructor over a `std::span` member
 

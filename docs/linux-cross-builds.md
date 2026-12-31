@@ -148,7 +148,7 @@ The runtime helpers share initialization logic via
 `build-runtime-manifest.sh` reach it by sourcing `lib-orchestrator.sh`, which
 loads it inside `runtime_flow_preamble()`.
 
-For the reviewed local ROCm amd64 sequence, the [native Media-to-Android host profile](local-proof-workflows.md#native-media-to-android-handoff) binds a completed Media producer to its own native GPU ancestry before normal Android. The [native Android export](local-proof-workflows.md#native-android-export) then binds that completed Android image to all Media ancestors before runtime. The [ordinary local runtime profile](local-proof-workflows.md#ordinary-local-runtime) consumes that verified Android output with an exact app commit, fresh base/package/wrapper names and owned container cleanup. An explicitly reviewed runtime-source repair needs its own complete source proof while preserving the original Android/native parent bindings. These explicit handoffs preserve the no-push resume refusal below; actual runtime and digest-specific FINAL consumer receipts remain required.
+For the reviewed local ROCm amd64 sequence, the [native Media-to-Android host profile](local-proof-workflows.md#native-media-to-android-handoff) binds a completed Media producer to its own native GPU ancestry before normal Android. The [native Android export](local-proof-workflows.md#native-android-export) then binds that completed Android image to all Media ancestors before runtime. The [ordinary local runtime profile](local-proof-workflows.md#ordinary-local-runtime) consumes that verified Android output with an exact app commit, fresh base/package/wrapper names and owned container cleanup. A reviewed runtime-source repair needs its own source proof and keeps the original Android/native parent bindings. These handoffs keep the no-push resume refusal below; runtime and digest-specific FINAL consumer receipts remain required.
 
 Standalone single-stage rebuild commands:
 [§ The command reference AGENTS.md used to carry](#the-command-reference-agentsmd-used-to-carry).
@@ -157,20 +157,20 @@ Standalone single-stage rebuild commands:
 
 BuildKit's OCI worker has its own image store, and `nerdctl build -t` loads
 results into containerd's, which the next `FROM` never reads. A `--no-push`
-child built on the last pushed parent, which lost two full runs.
+child built on the last pushed parent.
 
-So each stage of a `--no-push` chain is exported as an OCI layout to
+So each stage of a `--no-push` chain becomes an OCI layout in
 `${CROSS_CONTEXT_ROOT:-~/.cache/opencode/cross-stage-contexts}/cross-flow.*/<stage>[-<arch>]`.
 The child gets `--build-context <parent-tag>=oci-layout://<dir>`. The runtime
 lane reads android's layout as `ARTIFACT_CONTEXT_ROOT=<workdir>/android`. The
 workdir is removed on exit, or swept after a killed run.
-A mid-chain resume (`--from-stage` after base) is refused, as it has no prefix
-to serve. Opt-outs: `CROSS_LOCAL_CONTEXT_HANDOFF=0` and `CROSS_NO_PUSH_FORCE=1`.
+A mid-chain resume (`--from-stage` after base) is refused: it has no prefix. Opt-outs: `CROSS_LOCAL_CONTEXT_HANDOFF=0` and `CROSS_NO_PUSH_FORCE=1`.
 
 #### The handoff layouts' lifetime
 
 A layout weighs its image's blobs, not the unpacked size `nerdctl images` shows.
-`01-core/cross-handoff-lifetime.sh` keeps it only while a stage of the run reads it:
+`01-core/cross-handoff-lifetime.sh` keeps it only while a stage of the run or its
+[upload](stage-uploads.md) reads it:
 
 - Its readers are the enabled children whose parent edge names it: every target
   arch's for a shared parent, its own arch's for a per-arch one. The runtime
@@ -1312,7 +1312,8 @@ destroys it, and what replacing it costs is in
 | `NO_CACHE=1` | A [fresh run](build-cache-tiers.md#the-no-cache-flag-empties-cache-mounts) across the whole chain. |
 | `RUNTIME_NO_CACHE=1` | A fresh run of just the runtime package + wrapper builds (use after a media toggle flip). |
 | `RUNTIME_WHEELS_SOURCE=auto\|image\|export` | Where the wrapper's torch RUN gets `/opt/wheels`: a bind mount of the android image (`image`; `auto`, the default, means `image`), or a sealed directory exported from that same image before each package build (`export`). [Both paths](#the-wrappers-wheelhouse-two-deliveries). |
-| `RUNTIME_ASYNC_PUSH=1\|0` | Each wrapper uploads in a background queue while the next arch builds (`1`, default), or inline as before 2026-10-21 (`0`). [The pusher](#the-wrapper-push-runs-beside-the-next-build). |
+| `CROSS_ASYNC_PUSH=1\|0` | [Stage uploads](stage-uploads.md) beside the build (`1`, default), or inline (`0`). |
+| `RUNTIME_ASYNC_PUSH=1\|0` | Each wrapper uploads in a background queue while the next arch builds (`1`, default), or inline (`0`). [The pusher](#the-wrapper-push-runs-beside-the-next-build). |
 | `RUNTIME_EARLY_GATES=1\|0` | Gate each arch [right after its build](#each-arch-is-gated-right-after-its-build) (`1`, default) or after the last build (`0`). |
 | `RUNTIME_GATE_JOBS=N` | Arches whose content gate and smoke run at once (default: all); `1` gates them in turn. Only the phases after the last build stop at the first failure. |
 | `RUNTIME_BUILD_JOBS=N` | Wrapper builds at once, as many of N as the disk gate fits (default `1`, in turn); [the gate](build-cache-tiers.md#the-lane-entry-gate-sums-the-arches). |
@@ -1984,7 +1985,7 @@ rebuilds.
 ## One pipeline per arch
 
 `CROSS_ARCH_PIPELINE=1` runs the per-arch stages (`sdk`, `gpu`, `media`, `android`) as one lane per
-arch, so an arch's next stage starts when its previous one is pushed. On the stage loop, the default,
+arch, so an arch's next stage starts when its previous one is built. On the stage loop, the default,
 every arch waits for the slowest at each stage: on 2026-10-27 `media-arm64` and `media-riscv64` were
 pushed and their android stages then waited ~2 h for amd64's ONNX Runtime and OpenCV. `base`,
 `compiler` and `runtime` stay joined.
