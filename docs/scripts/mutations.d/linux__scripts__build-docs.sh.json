@@ -2,7 +2,7 @@
  {
   "id": "docs-site.hub-docs-never-pypi-in-ci",
   "target": "linux/scripts/build-docs.sh",
-  "find": "  elif [ \"${CI:-}\" = true ]; then\n    err \"no ${IMAGE_VENV}: the docs build in the family image (build-docs.yml), never from PyPI in CI\"\n",
+  "find": "  elif [ \"${CI:-}\" = true ] && [ \"${DOCS_FROM_LOCK}\" != true ]; then\n    err \"no ${IMAGE_VENV}: the docs build in the family image (build-docs.yml), never from PyPI in CI\"\n",
   "replace": "",
   "test": "bash linux/scripts/tests/test-build-docs.sh",
   "why": "a CI-side download of the Sphinx stack is what the everything-in-the-image rule forbids"
@@ -78,5 +78,13 @@
   "replace": "",
   "test": "bash linux/scripts/tests/test-build-docs.sh",
   "why": "the hub's own site builds on every core"
+ },
+ {
+  "id": "docs-site.hub-docs-lock-asked-for",
+  "target": "linux/scripts/build-docs.sh",
+  "find": "&& [ \"${DOCS_FROM_LOCK}\" != true ]; then",
+  "replace": "&& false; then",
+  "test": "bash linux/scripts/tests/test-build-docs.sh",
+  "why": "any CI job without the image would download the docs stack"
  }
 ]

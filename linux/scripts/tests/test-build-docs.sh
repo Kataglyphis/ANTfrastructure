@@ -12,7 +12,7 @@ trap 'rm -rf "${w}"' EXIT
 FNS="$(t_fn_src "${SUBJECT}" check_docs_lock && t_fn_src "${SUBJECT}" docs_venv && t_fn_src "${SUBJECT}" theme_requirements_met)" || exit 1
 # branch [VAR=value...]: which way docs_venv goes, with every step it calls stubbed to say its name.
 branch() {
-  env VENV_DIR="${w}/venv" REPO_ROOT="${REPO_ROOT}" "$@" bash -c "
+  env VENV_DIR="${w}/venv" REPO_ROOT="${REPO_ROOT}" DOCS_FROM_LOCK= "$@" bash -c "
     err() { echo \"err: \$*\"; exit 1; }
     info() { :; }
     image_docs_venv() { echo image; }
@@ -35,6 +35,8 @@ lock_check="lock:lock --project ${REPO_ROOT}/docs --check --offline"
 t_assert_eq "${lock_check}"$'\nimage' "$(branch IMAGE_VENV="${w}/opt-venv" CI=true)"
 t_assert_eq "err: no ${w}/none: the docs build in the family image (build-docs.yml), never from PyPI in CI" "$(branch IMAGE_VENV="${w}/none" CI=true)"
 t_assert_eq "${lock_check}"$'\n'"sync:${w}/venv:sync --project ${REPO_ROOT}/docs --locked" "$(branch IMAGE_VENV="${w}/none" CI=)"
+t_assert_eq "${lock_check}"$'\n'"sync:${w}/venv:sync --project ${REPO_ROOT}/docs --locked" "$(branch IMAGE_VENV="${w}/none" CI=true DOCS_FROM_LOCK=true)" "a pull request's check"
+t_assert_eq "${lock_check}"$'\nimage' "$(branch IMAGE_VENV="${w}/opt-venv" CI=true DOCS_FROM_LOCK=true)" "the image keeps its own stack"
 branch IMAGE_VENV="${w}/none" CI= STUB_UV_FAIL=1 > "${w}/failed-sync"; rc=$?
 t_assert_eq 1 "$rc" "a failed locked sync must fail the docs build"
 branch IMAGE_VENV="${w}/opt-venv" CI=true STUB_LOCK_FAIL=1 > "${w}/failed-lock"; rc=$?
