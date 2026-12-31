@@ -1524,7 +1524,7 @@
     {
       "SPDXID": "SPDXRef-Package-Linux-Images-wasm-bindgen-82a2a040",
       "name": "wasm-bindgen",
-      "versionInfo": "0.2.131",
+      "versionInfo": "0.2.132",
       "downloadLocation": "https://github.com/wasm-bindgen/wasm-bindgen",
       "filesAnalyzed": false,
       "supplier": "NOASSERTION",
@@ -2991,6 +2991,19 @@
       "licenseComments": "Obligations: keep-notice, include-text, state-changes, notice-file"
     },
     {
+      "SPDXID": "SPDXRef-Package-Host-Build-Infrastructure-runs-on-the-build-host--crane-458ac8b3",
+      "name": "crane",
+      "versionInfo": "v0.22.1",
+      "downloadLocation": "https://github.com/google/go-containerregistry",
+      "filesAnalyzed": false,
+      "supplier": "NOASSERTION",
+      "licenseDeclared": "Apache-2.0",
+      "licenseConcluded": "Apache-2.0",
+      "copyrightText": "NOASSERTION",
+      "comment": "Image section: Host Build Infrastructure (runs on the build host) / Container Engines & Builders",
+      "licenseComments": "Obligations: keep-notice, include-text, state-changes, notice-file"
+    },
+    {
       "SPDXID": "SPDXRef-Package-Host-Build-Infrastructure-runs-on-the-build-host--Stevedore--fcd2f574",
       "name": "Stevedore (Windows builds — bundled docker.exe)",
       "versionInfo": "host install",
@@ -4285,6 +4298,11 @@
       "spdxElementId": "SPDXRef-DOCUMENT",
       "relationshipType": "DESCRIBES",
       "relatedSpdxElement": "SPDXRef-Package-Host-Build-Infrastructure-runs-on-the-build-host--BuildKit-b-caf5a2f6"
+    },
+    {
+      "spdxElementId": "SPDXRef-DOCUMENT",
+      "relationshipType": "DESCRIBES",
+      "relatedSpdxElement": "SPDXRef-Package-Host-Build-Infrastructure-runs-on-the-build-host--crane-458ac8b3"
     },
     {
       "spdxElementId": "SPDXRef-DOCUMENT",

@@ -1,0 +1,50 @@
+[
+ {
+  "id": "cross-build.stage-upload-async-default",
+  "target": "linux/scripts/lib-stage-uploads.sh",
+  "find": "runtime_switch_mode CROSS_ASYNC_PUSH 1 async",
+  "replace": "runtime_switch_mode CROSS_ASYNC_PUSH 0 async",
+  "test": "bash linux/scripts/tests/test-stage-uploads.sh -k knob",
+  "why": "the next stage starts beside the upload unless someone turns that off"
+ },
+ {
+  "id": "cross-build.stage-upload-attest-is-inline",
+  "target": "linux/scripts/lib-stage-uploads.sh",
+  "find": "|| [ -n \"${BUILD_ATTEST:-}\" ]; then mode=inline; fi",
+  "replace": "; then mode=inline; fi",
+  "test": "bash linux/scripts/tests/test-stage-uploads.sh -k knob",
+  "why": "an attested layout holds two manifests, and the pin names one"
+ },
+ {
+  "id": "cross-build.stage-upload-registry-digest-compared",
+  "target": "linux/scripts/lib-stage-uploads.sh",
+  "find": "if [ -z \"${want}\" ] || [ \"${got}\" != \"${want}\" ]; then",
+  "replace": "if [ -z \"${want}\" ]; then",
+  "test": "bash linux/scripts/tests/test-stage-uploads.sh -k failure",
+  "why": "a tag that another chain overwrote would leave children whose parent nobody can pull"
+ },
+ {
+  "id": "cross-build.stage-upload-failure-stops-the-next-stage",
+  "target": "linux/scripts/lib-stage-uploads.sh",
+  "find": "  warn \"[stage-upload] refusing to build on: the upload FAILED for ${failed}\"\n  return 1\n",
+  "replace": "  return 0\n",
+  "test": "bash linux/scripts/tests/test-stage-uploads.sh -k failure",
+  "why": "hours of building on an image that never reached the registry"
+ },
+ {
+  "id": "cross-build.stage-upload-broken-connection-retries",
+  "target": "linux/scripts/lib-stage-uploads.sh",
+  "find": "push_retry_delay \"${attempt}\" \"${max}\"",
+  "replace": "push_retry_delay \"${max}\" \"${max}\"",
+  "test": "bash linux/scripts/tests/test-stage-uploads.sh -k failure",
+  "why": "one dropped connection must not fail the chain"
+ },
+ {
+  "id": "cross-build.stage-upload-marker-before-the-queue",
+  "target": "linux/scripts/lib-stage-uploads.sh",
+  "find": "  : > \"$(cross_handoff_uploads_dir)/$1\" || return 1\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-stage-uploads.sh -k chain",
+  "why": "without the marker the next stage deletes the layout that is still uploading"
+ }
+]

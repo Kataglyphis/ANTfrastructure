@@ -20,11 +20,11 @@ Every native, cross and Canadian-cross run of `build-gcc.sh` keeps
 A missing, empty, linked or rewritten input, an invalid or linked output path
 or a failed step aborts before cleanup. Notice files may be refreshed.
 
-`source.sha512` names the tarball and its SHA512. `source.url` is its
-release URL. They replace neither the builder's checksum nor its signature
-check. The source archive does not ship.
+`source.sha512` names the tarball and its SHA512, `source.url` its release
+URL. The builder still checks checksum and signature. The source archive
+does not ship.
 
-Consumers carry both texts into their packages and verify the payloads.
+Consumers ship and verify both texts.
 
 ## GStreamer original source texts
 
@@ -102,7 +102,7 @@ native AppImage/platform companions.
 
 ## Maintaining this list
 
-The text between the `generated:deps-table` markers is generated. Sources:
+Sources of the text between the `generated:deps-table` markers:
 
 | File | Holds |
 |---|---|
@@ -110,7 +110,7 @@ The text between the `generated:deps-table` markers is generated. Sources:
 | [`../linux/scripts/01-core/versions.env`](../linux/scripts/01-core/versions.env) | the version the build uses |
 | [`../linux/scripts/01-core/tool-pins.env`](../linux/scripts/01-core/tool-pins.env) | separately resolved documentation and host-tool versions |
 
-Regenerate after any change:
+After any change:
 
 ```bash
 python3 docs/scripts/sync_versions.py --write     # this page + the website pages
@@ -119,7 +119,7 @@ python3 docs/scripts/generate_sbom.py --write     # docs/deps/sbom-curated.spdx.
 
 ### Adding a component
 
-Add one object to the right `subsections[].entries[]` array in `deps.json`:
+Add an object to the right `subsections[].entries[]` in `deps.json`:
 
 ```json5
 {
@@ -289,7 +289,7 @@ Copies carry `cargo_license_tree.py` beside it. Invoke it with `--workspace`, `-
 `AND` expression needs a matching `reviewed_expression`. Missing, empty, symlinked or
 hash-mismatched sources fail, and so does a notice without a license.
 A `package` text keeps its path under `<name@version>/package/`; a `workspace` text
-lands as `<name@version>/workspace/<file name>`, so two workspace texts of one
+lands as `<name@version>/workspace/<file name>`. So two workspace texts of one
 package need distinct names (a Windows installer path must stay under 260 characters).
 The optional `--graph-scope tree-normal-build` runs live `cargo tree` for the
 root and target and includes normal and build edges; pass the build's own
@@ -301,7 +301,7 @@ The optional `--metadata` input is for test fixtures or analysis and cannot be
 used with tree selection or feature flags. Neither proves what was linked, covers native dependencies or meets source obligations.
 
 Two optional graph gates fail before anything is staged. `--forbid-package PATTERN`, repeatable, is a case-sensitive glob
-(`wgpu*`) over the selected graph's package names, and each match fails with its
+(`wgpu*`) over the selected graph's package names. Each match fails with its
 shortest path from the root over the scope's edges
 (`app@1.0.0 -> crate@1.2.0 -> wgpu@0.20.0`). `--max-runtime-packages N` counts what
 live `cargo tree --edges normal` lists for the root, target and feature flags, the
@@ -624,7 +624,7 @@ meet `include-text`. The llama.cpp and ggml texts are not staged yet.
 | cargo-expand | 1.0.132 | [github.com/dtolnay/cargo-expand](https://github.com/dtolnay/cargo-expand) | MIT or Apache 2.0 |
 | Emscripten and Clang (`/opt/emscripten`) | 4.0.23 | [emscripten.org](https://emscripten.org/) | MIT / NCSA; Clang Apache 2.0 with LLVM exception |
 | Binaryen | f4138bbbeb9ab350ae0ca93f7a63f59c444576c6 | [github.com/WebAssembly/binaryen](https://github.com/WebAssembly/binaryen) | Apache 2.0 |
-| wasm-bindgen | 0.2.131 | [github.com/wasm-bindgen/wasm-bindgen](https://github.com/wasm-bindgen/wasm-bindgen) | MIT or Apache 2.0 |
+| wasm-bindgen | 0.2.132 | [github.com/wasm-bindgen/wasm-bindgen](https://github.com/wasm-bindgen/wasm-bindgen) | MIT or Apache 2.0 |
 | cxxbridge (crate cxxbridge-cmd) | 1.0.206 | [github.com/dtolnay/cxx](https://github.com/dtolnay/cxx) | MIT or Apache 2.0 |
 | squashfs-tools (`unsquashfs`, `appimage-inspect`) | Ubuntu apt | [github.com/plougher/squashfs-tools](https://github.com/plougher/squashfs-tools) | GPLv2+ |
 | libsecret (`libsecret-1-0`) | Ubuntu apt | [gitlab.gnome.org/GNOME/libsecret](https://gitlab.gnome.org/GNOME/libsecret) | LGPLv2.1+ |
@@ -829,6 +829,7 @@ meet `include-text`. The llama.cpp and ggml texts are not staged yet.
 | nerdctl (Linux builds & container runs) | host install | [github.com/containerd/nerdctl](https://github.com/containerd/nerdctl) | Apache 2.0 |
 | containerd | host install | [containerd.io](https://containerd.io/) | Apache 2.0 |
 | BuildKit (buildkitd) | host install | [github.com/moby/buildkit](https://github.com/moby/buildkit) | Apache 2.0 |
+| crane | v0.22.1 | [github.com/google/go-containerregistry](https://github.com/google/go-containerregistry) | Apache 2.0 |
 | Stevedore (Windows builds — bundled docker.exe) | host install | [github.com/slonopotamus/stevedore](https://github.com/slonopotamus/stevedore) | Apache 2.0 |
 | GenieX (on-device LLM/VLM runtime for Snapdragon; WSL2 client + Windows host server) | host install (GenieX CLI v0.6.1) | [github.com/qualcomm/GenieX](https://github.com/qualcomm/GenieX) | BSD 3-Clause |
 

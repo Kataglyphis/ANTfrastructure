@@ -2147,6 +2147,13 @@
               "spdx": "Apache-2.0"
             },
             {
+     "name": "crane",
+     "var": "CRANE_VERSION",
+     "url": "https://github.com/google/go-containerregistry",
+     "license": "Apache 2.0",
+     "spdx": "Apache-2.0"
+    },
+            {
               "name": "Stevedore (Windows builds \u2014 bundled docker.exe)",
               "var": null,
               "version_fixed": "host install",
