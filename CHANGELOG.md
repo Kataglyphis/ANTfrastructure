@@ -77,6 +77,13 @@
   `wasm-opt` at Emscripten's commit. `executorch-web` ships its CPU builds with and without relaxed SIMD. Both browser
   checks take `--older`, and the image gate runs every engine that way as well.
 
+## 2026-12-31 — The small checks can share the lint job
+
+- `lint-gates.yml` takes `python-static`, `security-audit`, `renovate-entrypoint`, `powershell-path` and `submodule-pins`. Each
+  runs that check as a step of the one lint job, after a red step too ([docs](docs/one-lint-job.md)).
+- These checks were half of all CI jobs and needed seconds each, while an account runs 20 jobs at once.
+- `consumer-lanes` and the Renovate check count the inputs as the lanes they run. The separate lanes stay as they are.
+
 ## 2026-12-31 — A round of version updates before the image rebuild
 
 - Images: LiteRT 2.5.1, Flet 1.2.3, NumPy 2.6.0, sqlite3 wasm 3.9.5 (the same file as 3.9.4), llama.cpp HIP b13852 and hadolint

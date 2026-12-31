@@ -162,7 +162,7 @@ The `workflow_call` ones run when a caller runs:
 | `green-tree-gate.yml` | Green tree · gate (reusable) | whether a push to `develop` has to build, or its pull request was green on the same files ([how](save-runner-time.md#skip-a-build-that-the-pull-request-proved)) |
 | `python-ci-linux.yml` | Python CI · Linux (reusable) | Python lint and tests on Linux, for consumer repos; never triggers here. `arches` picks the rows (default `x64 arm64`) |
 | `python-ci-windows.yml` | Python CI · Windows (reusable) | the same for Windows |
-| `lint-gates.yml` | Lint gates (reusable) | `run-lint-gates.sh` over a consumer tree, with duplication reporting by default and a separate strict input |
+| `lint-gates.yml` | Lint gates (reusable) | `run-lint-gates.sh` over a consumer tree, with duplication reporting; its inputs add [the small checks](one-lint-job.md) |
 | `powershell-quality.yml` | PowerShell quality (reusable) | PSScriptAnalyzer and rooted complexity JSON for a consumer's selected PowerShell tree |
 | `mutation-gates.yml` | Mutation gates (reusable) | consumer-owned tracked recipes and nonempty shard proof |
 | `clean-host.yml` | Clean host · Linux packages (reusable) | installs and starts a run's Linux packages on a bare runner; writes a receipt for a GPU candidate ([`gpu-hand-receipts.md`](gpu-hand-receipts.md#check-a-candidate-on-a-clean-host)) |

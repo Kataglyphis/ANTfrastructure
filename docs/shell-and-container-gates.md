@@ -113,8 +113,8 @@ grades the tracked tree (`third_party/` left out) against this table:
 A lane is called when a tracked `.github/workflows/*.yml` has an enabled job (no `if: false`) with
 `uses: Kataglyphis/ANTfrastructure/.github/workflows/<lane>.yml@<ref>`, and that workflow runs on
 both `push` and `pull_request`. A workflow called through `uses: ./.github/workflows/<file>` runs on
-its callers' events too, at any depth. A lane called only by hand or only on push fails, named
-with the events it has. A workflow the stdlib YAML subset cannot read fails when its text calls a lane.
+its callers' events too, at any depth. A literal `lint-gates` input [counts too](one-lint-job.md).
+A lane called only by hand or only on push fails, named with its events. A workflow the stdlib YAML subset cannot read fails when its text calls a lane.
 The tier-2 lanes `mutation-gates` and `code-quality-report` may instead be reached from a
 scheduled `nightly.yml`.
 
@@ -123,9 +123,9 @@ pull-request workflow calls it as `./.github/workflows/<lane>.yml`.
 
 `<root>/consumer-lanes.allow` exempts a lane: one `<lane> | <reason>` a line, `#` starts a comment
 line. It is two-way. A row fails when a workflow calls its lane on push and pull request now, or when
-the tree does not require its lane. It also fails when it has no reason, when it names no lane, or
-when it repeats.
-Without the file the gate is on: unlike `readme-badges`, the point is no gap in any repository. The
+the tree does not require its lane. It also fails when it has no reason, names no lane or
+repeats.
+Without the file the gate is on: the point is no gap in any repository. The
 hub's file names what runs instead of four lanes (preflight slugs, the Windows lane's PowerShell lint).
 
 A missing lane prints the caller workflow to add. The workflow is shaped like BeschleunigerBallett's.

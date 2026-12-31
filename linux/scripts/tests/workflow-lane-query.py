@@ -31,6 +31,18 @@ def run_blocks(name: str) -> str:
     start = lines.index(f"  {name}:")
     end = next((i for i in range(start + 1, len(lines))
                 if re.match(r"^  [A-Za-z0-9_-]+:\s*$", lines[i])), len(lines))
+    return _blocks(lines, start, end)
+
+
+def step_block(name: str) -> str:
+    """The run block of the one step with that name."""
+    lines = raw.splitlines()
+    start = lines.index(f"      - name: {name}")
+    return _blocks(lines, start, next((i for i in range(start + 1, len(lines))
+                                       if re.match(r"^ {0,6}\S", lines[i])), len(lines)))
+
+
+def _blocks(lines: list[str], start: int, end: int) -> str:
     out, i = [], start
     while i < end:
         match = re.match(r"^(\s*)run: \|", lines[i])

@@ -135,6 +135,51 @@ _section_call() {
   t_assert_contains "$(_grade "${d}" 2>&1)" "odd.yml: cannot read a workflow that calls a lane"
 }
 
+_section_bundle() {
+  local d input
+  # _bundle <repo> <with line>...: the lint-gates caller with those inputs.
+  _bundle() {
+    local repo="$1"; shift
+    _add "${repo}" .github/workflows/lint-gates.yml "${PUSH_PR}
+jobs:
+  lint:
+    uses: Kataglyphis/ANTfrastructure/.github/workflows/lint-gates.yml@develop
+    with:
+$(printf '      %s\n' "submodules: 'true'" "$@")"
+  }
+  t_case "a lint-gates caller that sets a lane's input runs that lane"
+  d="$(_repo)"
+  _add "${d}" .gitmodules
+  _add "${d}" uv.lock
+  _add "${d}" tools/a.py
+  _add "${d}" scripts/a.ps1
+  _bundle "${d}" "python-static: strict" "security-audit: true" "powershell-path: scripts" "submodule-pins: true"
+  t_assert_rc 0 _grade "${d}"
+  _bundle "${d}" "python-static: report-only" "security-audit: true" "powershell-path: scripts" "submodule-pins: true"
+  t_assert_rc 0 _grade "${d}"
+
+  t_case "an input left out, off or set by an expression runs no lane, and the finding names the input"
+  for input in "python-static: 'off'" "python-static: \${{ inputs.x }}" "security-audit: true"; do
+    _bundle "${d}" "${input}" "powershell-path: scripts" "submodule-pins: true"
+    t_assert_contains "$(_grade "${d}" 2>&1)" "python-static: required (*.py is tracked)" "${input}"
+  done
+  t_assert_contains "$(_grade "${d}" 2>&1)" "set \`python-static\` on the lint-gates caller"
+  _bundle "${d}" "python-static: strict" "security-audit: false" "powershell-path: ''" "submodule-pins: false"
+  for input in security-audit submodule-pins; do t_assert_contains "$(_grade "${d}" 2>&1)" "${input}: required"; done
+  t_assert_contains "$(_grade "${d}" 2>&1)" "powershell-quality: required"
+
+  t_case "the inputs of another lane's caller switch nothing on"
+  d="$(_repo)"
+  _add "${d}" a.py
+  _add "${d}" .github/workflows/code-quality-report.yml "${PUSH_PR}
+jobs:
+  report:
+    uses: Kataglyphis/ANTfrastructure/.github/workflows/code-quality-report.yml@develop
+    with:
+      python-static: strict"
+  t_assert_rc 1 _grade "${d}"
+}
+
 _section_trigger() {
   local d form
   t_case "push and pull_request pass in the mapping, list and scalar-free forms"
@@ -273,5 +318,5 @@ _section_wiring() {
   t_assert_contains "$(cat "${SCRIPTS}/run-lint-gates.sh")" 'run_gate "consumer lanes" _lint_gates_consumer_lanes'
 }
 
-t_sections _section_rule _section_call _section_trigger _section_allow _section_hub _section_wiring -- "$@"
+t_sections _section_rule _section_call _section_bundle _section_trigger _section_allow _section_hub _section_wiring -- "$@"
 t_summary
