@@ -23,6 +23,11 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+## 2026-12-31 — Three patch records follow their upstream
+
+- 178 is fixed upstream: Dawn made the functions behind Tint's tables `constexpr`. The patch stays until IREE takes that Dawn.
+- 91 and 162 stay local: NVIDIA does not support GCC 16 for DeepStream, and DeepStream#174 is closed.
+
 ## 2026-12-31 — The dartdoc guide parser moves to markdown-it-py 4.4.0
 
 - `quality/dartdoc` pins 4.4.0. The published image carries 4.2.0, so a guide-rendering docs site needs the image that the next
