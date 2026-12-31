@@ -117,11 +117,23 @@ with `--near-oom-mb` (default 4096) and `--low-disk-gb` (default 20; the chain o
 > The CSV is **rewritten** on each start, so give each build a distinct
 > `--run-id` (the orchestrator passes `CROSS_RUN_ID`) to preserve history.
 
+## The CUDA step's job count
+
+ONNX Runtime's CUDA step is bound by memory. nvcc runs `cicc` for each GPU architecture of a file, and one `cicc` peaks
+at 3.5 to 6 GB. nvcc's threads only help a file that targets several architectures, and most files target one. So the
+step compiles many files with one thread each. `onnx_cuda_jobs` in `30-build-native-nvidia.sh` decides:
+
+- `ONNX_NVCC_THREADS` (default `1`) is the thread count per file. ONNX Runtime gets it as `--nvcc_threads`.
+- The job count is the usable memory divided by threads times `CUDA_MB_PER_CICC` (default `3500`).
+- At most eight `cicc` run at once, however much memory is free. At least two files compile at once.
+- `PARALLEL_JOBS` overrides the job count.
+
+`ONNX_NVCC_THREADS=4` brings back two files with four threads each. sccache ignores the thread count, so the switch keeps
+its cache.
+
 ## A CUDA build that is already running
 
-ONNX Runtime's CUDA step sizes its jobs for four `cicc` at 3.5 GB each. Most of its files target one GPU
-architecture and need one `cicc`, so a 52 GB host runs two jobs and leaves its cores idle. Start the helper beside
-the chain:
+A step that started with two jobs leaves most cores idle. Start the helper beside the chain:
 
 ```bash
 bash linux/scripts/run-user-unit.sh --unit lend-jobs --max 3d --dir "$PWD" -- \
@@ -129,7 +141,7 @@ bash linux/scripts/run-user-unit.sh --unit lend-jobs --max 3d --dir "$PWD" -- \
 ```
 
 It writes extra tokens into the job queue of the running `make`, so nothing restarts and no build input changes. It
-takes a job back below 20 GB of available memory (`--low-gb`), lends only from 32 GB on (`--high-gb`), and returns
+takes a job back below 20 GB of available memory (`--low-gb`) and lends only from 32 GB on (`--high-gb`). It returns
 every job when it stops. `make` reports a wrong token count if it ends while jobs are lent; that message is harmless.
 
 On WSL the limits must leave room for Windows: the VM returns memory late.

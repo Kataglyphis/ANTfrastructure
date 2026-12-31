@@ -17,8 +17,8 @@ bash linux/scripts/family-run.sh --from-variant nvidia --split-arches    # one a
 
 ## How it works
 
-- A build runs `--push` with `CROSS_RUNTIME_DEFER_PUBLISH=1`. Its stages push, and its wrappers pass every
-  gate and stay local.
+- A build runs `--push` with `CROSS_RUNTIME_DEFER_PUBLISH=1`. Its stages
+  [upload beside the build](stage-uploads.md), and its wrappers pass every gate and stay local.
 - The upload pins the wrappers' digests, runs the image-env gate and pushes them. Then it runs
   `build-runtime-manifest.sh --manifest-only --push`.
 - No guard removes the wrappers of a pending upload. So the next build overlaps it only when
