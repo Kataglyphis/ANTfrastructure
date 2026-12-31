@@ -20,12 +20,13 @@ detect_available_cores() { echo "${T_THREADS:-32}"; }
 _mem_available_mb() { echo "${T_MEMORY:-65536}"; }
 _load_average() { echo "${T_LOAD:-1}"; }
 EOF
-# The job's command runs in a copy of the checkout; the real starter names the image in this form.
+# The job's command runs in a copy of the checkout with a /tmp of its own; the real starter names the image in this form.
 cat > "${W}/hub/run-in-ci-image.sh" <<EOF
 #!/usr/bin/env bash
 printf '%s\n' "\$*" | head -n 1 >> "${W}/started"
 printf 'run-in-ci-image.sh: image example/ci:latest, local copy created today, digest %s\n' "\${T_DIGEST:-${DIGEST}}" >&2
 copy="\$(mktemp -d "${W}/copy.XXXXXX")" && git clone -q "\$1" "\${copy}" 2>/dev/null && cd "\${copy}" || exit 9
+export TMPDIR="\${copy}.tmp"; mkdir "\${TMPDIR}"
 while [ "\$1" != -- ]; do shift; done
 shift
 "\$@"
