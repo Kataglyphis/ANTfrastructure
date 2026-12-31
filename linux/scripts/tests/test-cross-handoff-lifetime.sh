@@ -131,6 +131,30 @@ t_assert_contains "$(cat "${LOGF}")" "needs ~16.0 GiB (the blobs of example.io/r
 t_assert_contains "$(cat "${LOGF}")" "only 4.0 GiB is free"
 FREE=$(( 17 * GIB ))
 t_assert_ok cross_handoff_space_ok android-amd64 example.io/repo:cross-android-amd64 0 "its OCI layout"
+t_case "a layout beside an upload is sized from its parent and leaves the disk floor alone"
+_fresh up media-amd64
+DIRBYTES=$(( 40 * GIB )) FREE=$(( 99 * GIB ))
+t_assert_fails cross_handoff_upload_fits android amd64 android-amd64
+t_assert_contains "$(cat "${LOGF}")" "99.0 GiB free, ~60.0 GiB for a layout beside the 40 GiB floor"
+FREE=$(( 100 * GIB ))
+t_assert_ok cross_handoff_upload_fits android amd64 android-amd64
+CROSS_DISK_GUARD_GB=41 t_assert_fails cross_handoff_upload_fits android amd64 android-amd64
+FREE=""
+t_assert_ok cross_handoff_upload_fits android amd64 android-amd64
+DIRBYTES=0
+
+t_case "a layout with an upload under way outlives its last reader"
+_fresh upl media-amd64
+mkdir -p "$(cross_handoff_uploads_dir)"; : > "$(cross_handoff_uploads_dir)/media-amd64"
+cross_handoff_release_parent android amd64
+t_assert_eq "media-amd64 " "$(_left)" "crane still reads it"
+cross_handoff_uploaded media-amd64
+t_assert_eq "" "$(_left)"
+_fresh upl2 media-amd64
+mkdir -p "$(cross_handoff_uploads_dir)"; : > "$(cross_handoff_uploads_dir)/media-amd64"
+cross_handoff_uploaded media-amd64
+t_assert_eq "media-amd64 " "$(_left)" "uploaded, but android has not been built on it yet"
+
 t_case "an unknown size or free space never refuses"
 FREE=1
 t_assert_ok cross_handoff_space_ok x example.io/repo:unknown 0 "its OCI layout"
@@ -191,8 +215,9 @@ t_assert_eq "" "$(cat "${EXPORTS}")"
 
 t_case "cross_stage_run checks the entry before it builds"
 _run_body="$(sed -n '/^cross_stage_run() {/,/^}/p' "${CORE}/cross-stage-build.sh")"
-t_assert_contains "${_run_body}" 'cross_handoff_entry_check "${stage}" "${arch}" "${label}" || return 1'
-t_assert_ok test "$(printf '%s\n' "${_run_body}" | grep -n -e cross_handoff_entry_check | cut -d: -f1)" \
+t_assert_contains "$(t_fn_src "${CORE}/cross-stage-build.sh" _cross_stage_handoff_prepare)" 'cross_handoff_entry_check "${stage}" "${arch}" "${label}" || return 1'
+t_assert_contains "${_run_body}" '"${push_flag}" || return 1'
+t_assert_ok test "$(printf '%s\n' "${_run_body}" | grep -n -e _cross_stage_handoff_prepare | cut -d: -f1)" \
   -lt "$(printf '%s\n' "${_run_body}" | grep -n -e '_cross_stage_run_dispatch' | head -1 | cut -d: -f1)"
 
 t_summary

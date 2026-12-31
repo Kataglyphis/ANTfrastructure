@@ -48,14 +48,24 @@ assert_onnx_cuda_plugin_ep() {
 }
 parse_nvidia_args "$@"
 
-# A CUDA job runs one cicc per nvcc thread; see docs/failure-modes.md § A CUDA compile is `Killed` though average memory looked fine
-if [ -z "${JOBS:-}" ] && declare -F mem_capped_jobs >/dev/null 2>&1; then
-  _cuda_peak_mb=$(( ${ONNX_NVCC_THREADS:-4} * ${CUDA_MB_PER_CICC:-3500} ))
-  JOBS="$(mem_capped_jobs "${_cuda_peak_mb}")"
+# <nvcc threads>: files compiled at once, for at most 8 cicc together. docs/build-resource-monitoring.md#the-cuda-steps-job-count
+onnx_cuda_jobs() {
+  local threads="$1" jobs max
+  max=$(( 8 / threads ))
+  [ "${max}" -ge 2 ] || max=2
+  jobs="$(mem_capped_jobs "$(( threads * ${CUDA_MB_PER_CICC:-3500} ))")"
   # Floor of 2: one job takes hours, and the staggered peak rarely hits the cap.
-  [ "${JOBS}" -ge 2 ] 2>/dev/null || JOBS=2
+  [ "${jobs}" -ge 2 ] 2>/dev/null || jobs=2
+  # An explicit PARALLEL_JOBS is the caller's decision, so the ceiling leaves it alone.
+  if [ -z "${PARALLEL_JOBS:-}" ] && [ "${jobs}" -gt "${max}" ]; then jobs="${max}"; fi
+  printf '%s' "${jobs}"
+}
+
+ONNX_NVCC_THREADS="${ONNX_NVCC_THREADS:-1}"
+if [ -z "${JOBS:-}" ] && declare -F mem_capped_jobs >/dev/null 2>&1; then
+  JOBS="$(onnx_cuda_jobs "${ONNX_NVCC_THREADS}")"
   export JOBS
-  info "CUDA build: ${ONNX_NVCC_THREADS:-4} nvcc thread(s) x ${CUDA_MB_PER_CICC:-3500} MB => ${_cuda_peak_mb} MB/job, JOBS=${JOBS} (~$(( JOBS * ${ONNX_NVCC_THREADS:-4} )) concurrent cicc)"
+  info "CUDA build: JOBS=${JOBS} x ${ONNX_NVCC_THREADS} nvcc thread(s), ${CUDA_MB_PER_CICC:-3500} MB per cicc (~$(( JOBS * ONNX_NVCC_THREADS )) concurrent cicc)"
 fi
 detect_jobs
 
@@ -120,6 +130,7 @@ BUILD_ARGS+=(
   --use_cuda
   --cuda_home          "${CUDA_HOME}"
   --cudnn_home         "${CUDNN_HOME}"
+  --nvcc_threads       "${ONNX_NVCC_THREADS}"
   --cmake_extra_defines "CMAKE_CUDA_ARCHITECTURES=${ONNX_CUDA_ARCHS}"
   --cmake_extra_defines onnxruntime_BUILD_CUDA_EP_AS_PLUGIN=ON
 )

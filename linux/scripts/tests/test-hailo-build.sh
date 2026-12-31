@@ -491,7 +491,7 @@ for _k in PY_SCIKIT_BUILD_CORE_VERSION PY_PYBIND11_LT3_VERSION; do
 done
 t_assert_contains "$(cat "${SCRIPTS}/lib-orchestrator.sh")" "_VERSION_BUILD_ARG_VARS+=(HAILO_NESTED_CACHE HAILO_PYHAILORT_IPO)"
 t_assert_contains "$(cat "${SCRIPTS}/lib-orchestrator.sh")" 'source "${_LIB_ORCHESTRATOR_DIR}/03-media/build/hailo/hailo-build-lib.sh"'
-t_assert_contains "$(t_fn_src "${SCRIPTS}/build-cross-chain.sh" _chain_validate_stages)" "hailo_validate_knobs || exit 2" \
+t_assert_contains "$(t_fn_src "${SCRIPTS}/build-cross-chain.sh" _chain_validate_knobs)" "hailo_validate_knobs || exit 2" \
   "a typo stops the chain at its start, not at the wrapper hours later"
 runtime_test_preparation_step "${SCRIPTS}" 'runtime_wheels_setup || exit $?' '  hailo_validate_knobs || exit 2'
 

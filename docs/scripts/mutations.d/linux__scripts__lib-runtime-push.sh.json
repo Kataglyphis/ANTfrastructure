@@ -26,16 +26,16 @@
  {
   "id": "runtime-push.rc-survives-errexit",
   "target": "linux/scripts/lib-runtime-push.sh",
-  "find": "{ rc=0; runtime_push_tag \"${tag}\" 2>&1 || rc=$?;",
-  "replace": "{ rc=0; runtime_push_tag \"${tag}\" 2>&1; rc=$?;",
-  "test": "bash linux/scripts/tests/test-runtime-push-queue.sh -k queue",
+  "find": "{ rc=0; \"${push_fn}\" \"${tag}\" \"${arch}\" 2>&1 || rc=$?;",
+  "replace": "{ rc=0; \"${push_fn}\" \"${tag}\" \"${arch}\" 2>&1; rc=$?;",
+  "test": "bash linux/scripts/tests/test-runtime-push-queue.sh -k errexit",
   "why": "under errexit a failed push would end the pusher and strand every arch queued behind it"
  },
  {
   "id": "runtime-push.enqueue-returns",
   "target": "linux/scripts/lib-runtime-push.sh",
-  "find": "  item=\"q.$(date +%s%N).${arch}\"",
-  "replace": "  runtime_push_tag \"${tag}\"\n  item=\"q.$(date +%s%N).${arch}\"",
+  "find": "  push_queue_add \"${arch}\" \"${tag}\"\n",
+  "replace": "  runtime_push_tag \"${tag}\"\n  push_queue_add \"${arch}\" \"${tag}\"\n",
   "test": "bash linux/scripts/tests/test-runtime-push-queue.sh -k lane",
   "why": "the whole point: the arch's lane hands its upload off and the next arch builds at once"
  },
@@ -94,5 +94,13 @@
   "replace": "",
   "test": "bash linux/scripts/tests/test-runtime-push-queue.sh -k queue",
   "why": "a finished upload drops its push marker"
+ },
+ {
+  "id": "cross-build.stage-upload-open-queue-names-its-failures",
+  "target": "linux/scripts/lib-runtime-push.sh",
+  "find": "    [ \"${rc:-0}\" = 0 ] || failed=\"${failed:+${failed} }${f##*/rc.}(rc=${rc})\"\n  done\n  printf '%s' \"${failed}\"",
+  "replace": "    :\n  done\n  printf '%s' \"${failed}\"",
+  "test": "bash linux/scripts/tests/test-stage-uploads.sh -k failure",
+  "why": "the next stage asks the open queue, not only the drain"
  }
 ]
