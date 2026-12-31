@@ -122,7 +122,7 @@
  {
   "id": "lib.ctest-run-jobs-per-thread",
   "target": "linux/scripts/lib/ctest-run.sh",
-  "find": " / ${CTEST_RUN_TEST_THREADS:-1}))\"",
+  "find": " / CTEST_RUN_TEST_THREADS))\"",
   "replace": "))\"",
   "test": "bash linux/scripts/tests/test-lib-ctest-run.sh",
   "why": "tests of several threads each would crowd the cores and run into the per-test limit"
@@ -130,7 +130,7 @@
  {
   "id": "lib.ctest-run-jobs-by-memory",
   "target": "linux/scripts/lib/ctest-run.sh",
-  "find": "mem_capped_jobs \"${CTEST_RUN_TEST_MB:-2000}\"",
+  "find": "mem_capped_jobs \"${CTEST_RUN_TEST_MB}\"",
   "replace": "mem_capped_jobs 1",
   "test": "bash linux/scripts/tests/test-lib-ctest-run.sh",
   "why": "a machine with many cores and little memory would run out of it"
