@@ -14,9 +14,9 @@ one covers both sides of a Windows host.
 1. Run the report and read what would go.
 2. Run it again to free the space. Exit code 0 means every disk has its floor. `RESULT` names the free room
    before and after, and the lines above it what went and what stayed.
-3. Still short? Ask the owner. Any other delete, prune, image or volume removal is the owner's too, and so is an
-   option that lowers an age. Only [finished containers](#stopped-containers) are yours to remove. Never hand the owner
-   delete commands to paste.
+3. Still short? Ask the owner. Any other delete, prune or volume removal is the owner's too, and so is an option that
+   lowers an age. Only [finished containers](#stopped-containers) and [unused images](#unused-images) are yours to
+   remove. Never hand the owner delete commands to paste.
 
 A line that starts with `NOTE` or `MISSING` names a part this host lacks ([on a new host](#on-a-new-host)). On Windows,
 `NOT DONE` names a part that did not finish.
@@ -161,6 +161,19 @@ of these hold:
 
 Run that plain command directly. The [delete guard](windows-host-setup.md#host-disk-reclaim) refuses a script text that
 holds a delete and also names a path in the user profile.
+
+## Unused images
+
+An agent removes an image itself, with the `rmi` of `docker`, `nerdctl` or `wslc`, when all of these hold:
+
+- it is the agent's own, or a registry still has it: `docker manifest inspect <name>:<tag>` answers;
+- no container uses it, running or not: `ps -a` does not name it;
+- no running session needs it. Ask the sessions that build or test images first;
+- the command gives its exact name and tag, without `-f`.
+
+The room comes back on the disk of the image store, and only for layers that no other image and no build cache holds.
+During a build of the image chain the stricter
+[lever order](linux-host-setup.md#b7-reclaiming-disk-without-losing-the-compile-caches) counts.
 
 ## Old agent logs
 
