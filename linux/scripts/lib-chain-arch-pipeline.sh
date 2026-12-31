@@ -150,7 +150,7 @@ chain_arch_pipeline_run() {
   _chain_pipeline_lists
   _CHAIN_PIPELINE_STATE="$(mktemp -d "${TMPDIR:-/tmp}/cross-arch-pipeline.XXXXXX")" || return 1
   for stage in "${stages[@]}"; do _chain_status_emit "${stage}" "running"; done
-  log "[arch-pipeline] ${#arches[@]} arch(es) through ${stages[*]}, ${MAX_PARALLEL_ARCHS} at a time; each arch's next stage starts when its previous one is pushed"
+  log "[arch-pipeline] ${#arches[@]} arch(es) through ${stages[*]}, ${MAX_PARALLEL_ARCHS} at a time; each arch's next stage starts when its previous one is built"
   PARALLEL_ARCHS=1
   run_parallel_arch_loop _chain_arch_lane "$(arch_loop_flag_prefix cross-loop-flags)" "${MAX_PARALLEL_ARCHS}" "${arches[@]}" || rc=1
   PARALLEL_ARCHS="${saved}"

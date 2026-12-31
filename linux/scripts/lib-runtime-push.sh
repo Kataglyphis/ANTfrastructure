@@ -16,6 +16,33 @@ runtime_push_mode() {
   runtime_switch_mode RUNTIME_ASYNC_PUSH 1 async inline "background pusher" "inline push"
 }
 
+# <push fn>: opens the queue; the function gets a queued tag and its key. One queue per process.
+push_queue_open() {
+  RUNTIME_PUSH_QUEUE_DIR="$(mktemp -d "${TMPDIR:-/tmp}/runtime-push.XXXXXX")" || return 1
+  _runtime_pusher_loop "${RUNTIME_PUSH_QUEUE_DIR}" "$$" "$1" &
+  RUNTIME_PUSHER_PID=$!
+}
+
+# <key> <tag>: written aside and renamed, so the pusher never reads half an item.
+push_queue_add() {
+  local item
+  item="q.$(date +%s%N).$1"
+  printf '%s\n' "$2" > "${RUNTIME_PUSH_QUEUE_DIR}/.${item}" || return 1
+  mv -f "${RUNTIME_PUSH_QUEUE_DIR}/.${item}" "${RUNTIME_PUSH_QUEUE_DIR}/${item}" || return 1
+  log "[runtime-push] arch=$1 queued epoch=$(date +%s) tag=$2"
+}
+
+# The keys whose push has already failed, while the queue is still open.
+push_queue_failed() {
+  local f rc failed=""
+  for f in "${RUNTIME_PUSH_QUEUE_DIR}"/rc.*; do
+    [ -e "${f}" ] || continue
+    rc="$(cat "${f}")"
+    [ "${rc:-0}" = 0 ] || failed="${failed:+${failed} }${f##*/rc.}(rc=${rc})"
+  done
+  printf '%s' "${failed}"
+}
+
 # Call in the main shell before the arch loop: a worker subshell's pusher would outlive the shell that waits for it.
 runtime_push_queue_start() {
   local mode
@@ -28,24 +55,19 @@ runtime_push_queue_start() {
     log "[runtime-push] RUNTIME_ASYNC_PUSH=0: each wrapper push blocks its arch's lane"
     return 0
   fi
-  RUNTIME_PUSH_QUEUE_DIR="$(mktemp -d "${TMPDIR:-/tmp}/runtime-push.XXXXXX")" || return 1
-  _runtime_pusher_loop "${RUNTIME_PUSH_QUEUE_DIR}" "$$" &
-  RUNTIME_PUSHER_PID=$!
+  push_queue_open runtime_push_tag || return 1
   trap_push 'runtime_push_queue_finish exit'
   log "[runtime-push] background pusher pid ${RUNTIME_PUSHER_PID}: each wrapper uploads while the next arch builds (RUNTIME_ASYNC_PUSH=0 pushes inline)"
 }
 
 # <tag> <arch>: queue the wrapper push, or push inline when no pusher runs.
 runtime_push_wrapper() {
-  local tag="$1" arch="$2" item
+  local tag="$1" arch="$2"
   if [ -z "${RUNTIME_PUSH_QUEUE_DIR:-}" ] || [ ! -d "${RUNTIME_PUSH_QUEUE_DIR}" ]; then
     runtime_push_tag "${tag}"
     return
   fi
-  item="q.$(date +%s%N).${arch}"
-  printf '%s\n' "${tag}" > "${RUNTIME_PUSH_QUEUE_DIR}/.${item}" || return 1
-  mv -f "${RUNTIME_PUSH_QUEUE_DIR}/.${item}" "${RUNTIME_PUSH_QUEUE_DIR}/${item}" || return 1
-  log "[runtime-push] arch=${arch} queued epoch=$(date +%s) tag=${tag}"
+  push_queue_add "${arch}" "${tag}"
 }
 
 # Oldest queued item, by the nanosecond stamp in its name.
@@ -65,9 +87,9 @@ _runtime_push_mark() {
   return 0
 }
 
-# <dir> <owner-pid>: FIFO, one push at a time, so the first queued arch gets the whole uplink.
+# <dir> <owner-pid> [push fn]: FIFO, one push at a time, so the first queued arch gets the whole uplink.
 _runtime_pusher_loop() {
-  local dir="$1" owner="$2" poll="${RUNTIME_PUSH_POLL_SECS:-5}" item arch tag rc t0
+  local dir="$1" owner="$2" push_fn="${3:-runtime_push_tag}" poll="${RUNTIME_PUSH_POLL_SECS:-5}" item arch tag rc t0
   while :; do
     item="$(_runtime_push_next "${dir}")"
     if [ -n "${item}" ]; then
@@ -78,7 +100,7 @@ _runtime_pusher_loop() {
       log "[runtime-push] arch=${arch} start epoch=${t0} tag=${tag}"
       _runtime_push_mark "${arch}" on
       # rc is written inside the pipe: errexit would end this loop on a failed push. Prefixed, as it interleaves with the next build.
-      { rc=0; runtime_push_tag "${tag}" 2>&1 || rc=$?; printf '%s\n' "${rc}" > "${dir}/rc.${arch}"; } \
+      { rc=0; "${push_fn}" "${tag}" "${arch}" 2>&1 || rc=$?; printf '%s\n' "${rc}" > "${dir}/rc.${arch}"; } \
         | sed -u "s/^/[push ${arch}] /"
       rc="$(cat "${dir}/rc.${arch}" 2>/dev/null || printf 'none')"
       _runtime_push_mark "${arch}" off
@@ -105,7 +127,7 @@ runtime_push_queue_finish() {
     chain_terminate_descendants TERM "${RUNTIME_PUSHER_PID}"
     kill -TERM "${RUNTIME_PUSHER_PID}" 2>/dev/null || true
   elif [ "${why}" = exit ]; then
-    log "[runtime-push] the lane is exiting; the wrappers it built still finish uploading first"
+    log "[runtime-push] the lane is exiting; the images it built still finish uploading first"
   fi
   t0="$(date +%s)"
   : > "${dir}/closed"
@@ -124,6 +146,6 @@ runtime_push_queue_finish() {
   RUNTIME_PUSHER_PID=""
   log "[runtime-push] queue drained: ${n} push(es), waited $(( $(date +%s) - t0 ))s for them at the drain"
   [ -z "${failed}" ] && return 0
-  warn "[runtime-push] wrapper push FAILED for: ${failed}"
+  warn "[runtime-push] push FAILED for: ${failed}"
   return 1
 }

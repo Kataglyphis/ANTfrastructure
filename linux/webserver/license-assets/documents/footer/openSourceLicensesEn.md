@@ -173,7 +173,7 @@ its own license terms.
 | cargo-expand | 1.0.132 | [github.com/dtolnay/cargo-expand](https://github.com/dtolnay/cargo-expand) | MIT or Apache 2.0 |
 | Emscripten and Clang (`/opt/emscripten`) | 4.0.23 | [emscripten.org](https://emscripten.org/) | MIT / NCSA; Clang Apache 2.0 with LLVM exception |
 | Binaryen | f4138bbbeb9ab350ae0ca93f7a63f59c444576c6 | [github.com/WebAssembly/binaryen](https://github.com/WebAssembly/binaryen) | Apache 2.0 |
-| wasm-bindgen | 0.2.131 | [github.com/wasm-bindgen/wasm-bindgen](https://github.com/wasm-bindgen/wasm-bindgen) | MIT or Apache 2.0 |
+| wasm-bindgen | 0.2.132 | [github.com/wasm-bindgen/wasm-bindgen](https://github.com/wasm-bindgen/wasm-bindgen) | MIT or Apache 2.0 |
 | cxxbridge (crate cxxbridge-cmd) | 1.0.206 | [github.com/dtolnay/cxx](https://github.com/dtolnay/cxx) | MIT or Apache 2.0 |
 | squashfs-tools (`unsquashfs`, `appimage-inspect`) | Ubuntu apt | [github.com/plougher/squashfs-tools](https://github.com/plougher/squashfs-tools) | GPLv2+ |
 | libsecret (`libsecret-1-0`) | Ubuntu apt | [gitlab.gnome.org/GNOME/libsecret](https://gitlab.gnome.org/GNOME/libsecret) | LGPLv2.1+ |
@@ -378,6 +378,7 @@ its own license terms.
 | nerdctl (Linux builds & container runs) | host install | [github.com/containerd/nerdctl](https://github.com/containerd/nerdctl) | Apache 2.0 |
 | containerd | host install | [containerd.io](https://containerd.io/) | Apache 2.0 |
 | BuildKit (buildkitd) | host install | [github.com/moby/buildkit](https://github.com/moby/buildkit) | Apache 2.0 |
+| crane | v0.22.1 | [github.com/google/go-containerregistry](https://github.com/google/go-containerregistry) | Apache 2.0 |
 | Stevedore (Windows builds — bundled docker.exe) | host install | [github.com/slonopotamus/stevedore](https://github.com/slonopotamus/stevedore) | Apache 2.0 |
 | GenieX (on-device LLM/VLM runtime for Snapdragon; WSL2 client + Windows host server) | host install (GenieX CLI v0.6.1) | [github.com/qualcomm/GenieX](https://github.com/qualcomm/GenieX) | BSD 3-Clause |
 

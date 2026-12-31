@@ -5,13 +5,13 @@ SPDX-License-Identifier: MIT
 
 # Documentation index — who owns which topic
 
-Each topic has one owning page, and this index names it. Link the owner; never restate it.
+This index names each topic's one owning page. Link the owner; never restate it.
 Consumers link here or to a page below, so a reorganised hub changes only this page. Add a
-row when you add a page: the `doc-links` gate fails a page that no row names.
+row for each new page: the `doc-links` gate fails a page without one.
 
 ## Where does a piece of knowledge belong?
 
-Ask one question: would this still be true in a different project?
+Ask: would this still be true in a different project?
 
 - Yes: it belongs in the hub, and the consumer links it.
 - No: it belongs in the consumer.
@@ -54,7 +54,7 @@ the split. Where a rule, a mechanism, a change or a decision goes inside one rep
 | What `:latest` promises a consumer; running checks locally first | [`consumer-image-contract.md`](consumer-image-contract.md) |
 | Consumer acceptance and replay before a tag moves | [`image-acceptance.md`](image-acceptance.md) |
 | GPU package receipts: files, CI identity, promotion limits | [`gpu-artifact-receipts.md`](gpu-artifact-receipts.md) |
-| A GPU package from build to release: variants, names, clean host, the check on your own machine, promotion | [`gpu-hand-receipts.md`](gpu-hand-receipts.md) |
+| A GPU package from build to release: variants, names, clean host, your own check, promotion | [`gpu-hand-receipts.md`](gpu-hand-receipts.md) |
 | Checking finished Linux GPU packages: the image, the whole candidate, your layout, the ONNX Runtime it loads, handover | [`linux-gpu-package-checks.md`](linux-gpu-package-checks.md) |
 | Building a Windows MSI: the hub's one WiX source, its facts, your additions, upgrades | [`msi-packages.md`](msi-packages.md) |
 | GStreamer plugins and the VC++ runtime in a Windows package | [`windows-package-runtime.md`](windows-package-runtime.md) |
@@ -79,6 +79,7 @@ the split. Where a rule, a mechanism, a change or a decision goes inside one rep
 | Building in the Linux image, presets, packages that run outside it | [`linux-build-basics.md`](linux-build-basics.md) |
 | Package launchers: the list of glibc's libraries, a launcher's environment, GStreamer in a bundle | [`linux-package-launchers.md`](linux-package-launchers.md) |
 | The cross chain: stages, commands, handoff, push and publish rules | [`linux-cross-builds.md`](linux-cross-builds.md) |
+| Stage uploads beside the next build | [`stage-uploads.md`](stage-uploads.md) |
 | Building `:latest`, nvidia and rocm in a row; uploads beside the next build; one arch at a time on a small disk | [`family-run.md`](family-run.md) |
 | The autopilot pinned to one commit; why `:latest` never moves backwards | [`chain-autopilot-pin.md`](chain-autopilot-pin.md) |
 | Cross-build verification and failure classes; GCC sanitizers | [`cross-build-verification.md`](cross-build-verification.md) |
