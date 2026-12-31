@@ -50,8 +50,9 @@ A consumer's `AGENTS.md` links here.
   ([adoption](docs/adopting-in-a-new-project.md#reuse-before-adding-functionality)).
 - Free disk space yourself with the hub's [one command per host](docs/automatic-reclaim.md): its
   report, then the run. Never hand the owner a delete command.
-- Remove [finished containers](docs/automatic-reclaim.md#stopped-containers) yourself, your own or ones their
-  session no longer needs: by exact name, stopped, without force; volumes and any other delete or prune are the owner's.
+- Remove [finished containers](docs/automatic-reclaim.md#stopped-containers) and
+  [unused images](docs/automatic-reclaim.md#unused-images) no session needs yourself: by exact name, without force.
+  Volumes and any other delete or prune are the owner's.
 - Search with `rg`, not `grep -r` or `findstr`. Add `-uu` for ignored trees and binaries. A script that may run without `rg` keeps `grep` or checks `command -v rg`.
 - Run PowerShell in `pwsh` 7, never Windows PowerShell 5.1; run Bash scripts on Windows in Git Bash.
 - Upgrade dependencies through Renovate. The GitHub App opens the pull requests; a pin it proposed

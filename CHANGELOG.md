@@ -35,6 +35,14 @@
 - wasm-bindgen 0.2.132, the version OxidANT locks, and cargo-c 0.10.29.
 - `bump_versions.py` no longer offers an alpha as the newest Node.
 
+## 2026-12-31 — Agents remove unused images themselves
+
+- The permission in `shared/contracts/reclaim-permission.json` now covers images that no container uses, by exact name and
+  without force, when a registry still has them or they are the agent's own
+  ([rules](docs/automatic-reclaim.md#unused-images)). Volumes and every other prune stay the owner's.
+- The owner runs `Grant-ReclaimPermission.ps1` or `grant_reclaim_permission.py` once more per host; it replaces the older text.
+  Until then the host check names the older one.
+
 ## 2026-12-31 — A round of version updates before the image rebuild
 
 - Images: LiteRT 2.5.1, Flet 1.2.3, NumPy 2.6.0, sqlite3 wasm 3.9.5 (the same file as 3.9.4), llama.cpp HIP b13852 and hadolint

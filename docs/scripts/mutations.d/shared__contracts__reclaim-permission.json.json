@@ -2,8 +2,8 @@
  {
   "id": "lib.reclaim-permission-text-excludes-volumes",
   "target": "shared/contracts/reclaim-permission.json",
-  "find": "Running containers, named volumes, compile caches",
-  "replace": "Running containers, compile caches",
+  "find": "session needs them. Running containers, named volumes, compile caches",
+  "replace": "session needs them. Running containers, compile caches",
   "test": "bash linux/scripts/tests/test-reclaim-permission.sh",
   "why": "the owner allowed the text with its exclusions, so none may go unseen"
  }
