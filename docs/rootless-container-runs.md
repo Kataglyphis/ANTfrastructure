@@ -25,6 +25,7 @@ A root image, or `--user 0:0`, runs as root on the bind mount with `TAR_OPTIONS=
 | A file under `.git` that the host changed during the run | back | Any `git status` in the run rewrites the index, and that older index would undo a commit made on the host. |
 
 - One stderr line names the caches of each direction, and one the files of the last row.
+- With `--fresh-copy` only git and the tracked files travel in, those of submodules too, and nothing travels back.
 - A virtual environment (`pyvenv.cfg`) travels although uv tags it: a later run starts its Python. So does a directory
   with files git tracks.
 - What the host needs from a tagged directory, the command copies out of it, a failed test's report too.

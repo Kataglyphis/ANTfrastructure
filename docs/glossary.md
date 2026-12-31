@@ -174,6 +174,7 @@ does not show where its inputs came from.
   [local-proof-workflows.md](local-proof-workflows.md).
 - Proof receipt: a signed record that the owner's host passed a set of gates on one git tree; it
   lets a matching pull request skip CI work. See [proof-receipts.md](proof-receipts.md).
+- Lane receipt: a proof receipt for an app's Linux build. See [lane-receipts.md](lane-receipts.md).
 - Frozen test receipt: in a script suite, a saved copy of a helper's original output that a
   refactored helper must reproduce byte for byte.
 

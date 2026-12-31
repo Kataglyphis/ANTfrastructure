@@ -62,6 +62,20 @@ t_assert_eq "yes" "$(_has host target/debug/old)" "the host keeps its own cache"
 t_assert_grep "${w}/err" '^run-in-ci-image.sh: not copied in, marked as a cache by CACHEDIR.TAG: (sub/my\\ cache target|target sub/my\\ cache)$'
 t_assert_grep "${w}/err" '^run-in-ci-image.sh: not copied back, marked as a cache by CACHEDIR.TAG .*: logs/ct$'
 
+t_case "--fresh-copy: the tracked files and git travel in, a build tree does not, and nothing comes back"
+_fresh
+git init -q "${w}/part"; printf 'p\n' > "${w}/part/inner"; t_git_commit "${w}/part"
+git -C "${w}/host" -c protocol.file.allow=always submodule --quiet add "${w}/part" sub
+t_git_commit "${w}/host"
+# Both stay untracked, so only after the commit.
+mkdir "${w}/host/build"; printf 'old\n' | tee "${w}/host/build/app" > "${w}/host/sub/loose"
+GIT_CONFIG_GLOBAL="${w}/container-config" _run 'git status --porcelain; git -C sub log --format=%s | wc -l; echo made > made; exit 5' --fresh-copy
+t_assert_eq 5 "$?" "the command's exit code: $(cat "${w}/err")"
+t_assert_eq "yes yes no no yes" "$(_has work code sub/inner build sub/loose made)"
+t_assert_eq "no yes" "$(_has host made build/app)" "the host keeps its files and gets none"
+t_assert_eq "1" "$(tr -d ' \n' < "${w}/out")" "git answers in the tree and in the submodule, and calls both clean"
+t_assert_grep "${w}/err" 'the tracked files are copied in and nothing is copied back'
+
 t_case "a cache on a volume is no cache of the copy, so no line names it"
 _fresh
 mkdir -p "${w}/work/target"

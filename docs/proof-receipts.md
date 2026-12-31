@@ -5,6 +5,8 @@ every gate passed. On the owner's own pull request into `develop`, a receipt for
 lets the `preflight`, `script-tests` and `pr-mutations` jobs of `linux-x64.yml` pass in under a minute instead of
 repeating the work. Without one, or with one that does not match, they run in full.
 
+The apps use the same receipts for their long Linux builds: [lane receipts](lane-receipts.md).
+
 ## Make a receipt
 
 Merge `develop` into the branch first, so that the branch's tree is the tree GitHub will merge.
@@ -56,7 +58,7 @@ and the job runs as it always did.
 
 A receipt is a full local run of what the job runs, never a sample. The rule that CI never samples the
 mutation gate therefore still holds: `pr-mutations` accepts only a full mutation run or the same
-selection CI would make. Nothing else reads a receipt. These always run in full:
+selection CI would make. In the hub, nothing else reads a receipt. These always run in full:
 
 - the nightly run on `develop` (T2), with its mutation shards;
 - a pull request into `main`, the promotion (T3);

@@ -66,8 +66,8 @@
  {
   "id": "host.run-image-rootless-runs-as-root",
   "target": "linux/scripts/run-in-ci-image.sh",
-  "find": "  USER_SPEC=0:0\n",
-  "replace": "  :\n",
+  "find": "  ROOTLESS=1\n  USER_SPEC=0:0\n",
+  "replace": "  ROOTLESS=1\n  :\n",
   "test": "bash linux/scripts/tests/test-proof-workflows.sh",
   "why": "Under a rootless engine on Linux any user but root cannot write the bind-mounted checkout."
  },

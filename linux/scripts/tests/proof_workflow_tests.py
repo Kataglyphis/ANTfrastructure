@@ -616,7 +616,8 @@ class RunnerTests(
         env = {"PROOF_ENGINE_INFO": "rootless", "PROOF_ENGINE_CREATED": "2026-10-01"}
         result, calls = self.helper("--volume", "c:/c", PROOF_ENGINE_IMAGE_USER="ci", **env)
         self.assertEqual(result.returncode, 0, result.stderr)
-        run, script = calls[-1], calls[-1][-4]
+        # --fresh-copy has the first copy in the script; this run takes the one behind the cache search.
+        run, script = calls[-1], calls[-1][-4].partition("&& cache_dirs)\n")[2]
         mounts = [word.rsplit(":", 1)[1] for word in run if word.endswith("-checkout")]
         self.assertEqual((run[run.index("--user") + 1], mounts), ("0:0", ["/host-checkout"]))
         self.assertEqual(run[-3:-1], ["run-in-ci-image", "ci"])
