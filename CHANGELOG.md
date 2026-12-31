@@ -23,12 +23,13 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
-## 2026-12-31 — Four patch records follow their upstream
+## 2026-12-31 — Five patch records follow their upstream
 
 - 178 is fixed upstream: Dawn made the functions behind Tint's tables `constexpr`. The patch stays until IREE takes that Dawn.
 - 57 needs no merge request: Cerbero now tries its own mirror after a wrong checksum. The redirect stays until the pin after
   1.29.2, and the prepared patch is gone.
 - 91 and 162 stay local: NVIDIA does not support GCC 16 for DeepStream, and DeepStream#174 is closed.
+- WM44 waits for x265 alone: the owner accepted its contributor agreement by e-mail.
 
 ## 2026-12-31 — The dartdoc guide parser moves to markdown-it-py 4.4.0
 

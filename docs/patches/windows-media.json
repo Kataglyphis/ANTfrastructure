@@ -1008,10 +1008,10 @@
      "upstream": "open"
     }
    ],
-   "note": "x265 merges only after the author signs its contributor agreement"
+   "note": "the owner accepted x265's contributor agreement by e-mail; x265 has not confirmed it yet"
   },
   "retired_by": "X265_VERSION at the first release with the fix",
-  "next": "the owner signs the x265 contributor agreement; wait for the review of #1102",
+  "next": "wait for x265's answer and the review of #1102",
   "evidence": [
    "docs/upstream-windows-media-ffmpeg.md#wm44"
   ]
