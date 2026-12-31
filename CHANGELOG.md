@@ -23,6 +23,18 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+## 2026-12-31 — The Linux chain no longer waits for its uploads
+
+- A stage of a pushing chain uploads while the next one builds ([docs](docs/stage-uploads.md)). The next stage reads the
+  finished one from an OCI layout, and a pinned `crane` 0.22.1 uploads that layout byte for byte. The registry's digest is
+  checked against the pinned one. `CROSS_ASYNC_PUSH=0` waits as before.
+- ONNX Runtime's CUDA step compiles up to eight files at once with one nvcc thread each, instead of two with four
+  ([docs](docs/build-resource-monitoring.md#the-cuda-steps-job-count)). The limit of eight `cicc` stays. On 2026-12-23 the
+  step took 155 min on amd64 and 211 min on arm64, while the host averaged 13 to 15 % CPU.
+- `ONNX_NVCC_THREADS` only sized the job count; ONNX Runtime now gets it too.
+- wasm-bindgen 0.2.132, the version OxidANT locks, and cargo-c 0.10.29.
+- `bump_versions.py` no longer offers an alpha as the newest Node.
+
 ## 2026-12-31 — The script suites run beside the preflight gates
 
 - `linux-x64.yml` runs the suites in two `script-tests` jobs, one share each, while `preflight` runs every other gate. One job

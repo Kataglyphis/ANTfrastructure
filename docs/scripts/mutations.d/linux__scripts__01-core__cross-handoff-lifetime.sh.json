@@ -2,7 +2,7 @@
  {
   "id": "cross-build.handoff-release-waits-for-every-reader",
   "target": "linux/scripts/01-core/cross-handoff-lifetime.sh",
-  "find": "  cross_handoff_pending \"${parent}\" \"${parent_arch}\" && return 0\n",
+  "find": "  cross_handoff_pending \"$1\" \"${2:-}\" && return 0\n",
   "replace": "",
   "test": "bash linux/scripts/tests/test-cross-handoff-lifetime.sh",
   "why": "a shared parent's layout must outlive every arch's child that still reads it"
@@ -46,5 +46,21 @@
   "replace": "  return 0\n",
   "test": "bash linux/scripts/tests/test-cross-handoff-lifetime.sh",
   "why": "a build whose layout cannot fit is refused before hours of compiling"
+ },
+ {
+  "id": "cross-build.stage-upload-layout-outlives-its-upload",
+  "target": "linux/scripts/01-core/cross-handoff-lifetime.sh",
+  "find": "  if [ -e \"$(cross_handoff_uploads_dir)/${name}\" ]; then return 0; fi\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-cross-handoff-lifetime.sh",
+  "why": "crane reads the layout after its last reader is built"
+ },
+ {
+  "id": "cross-build.stage-upload-layout-sized-from-its-parent",
+  "target": "linux/scripts/01-core/cross-handoff-lifetime.sh",
+  "find": "need=$(( $(_cross_handoff_dir_bytes \"${layout}\") * 3 / 2 ))",
+  "replace": "need=0",
+  "test": "bash linux/scripts/tests/test-cross-handoff-lifetime.sh",
+  "why": "a stage holds every layer of its parent and adds its own"
  }
 ]

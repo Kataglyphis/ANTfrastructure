@@ -283,7 +283,7 @@ for _o in build-runtime-manifest.sh build-runtime-artifacts.sh; do
 done
 t_assert_contains "$(cat "${SCRIPTS}/build-runtime-manifest.sh")" "run_parallel_arch_loop _manifest_build_arch "
 t_assert_contains "$(t_fn_src "${SCRIPTS}/build-runtime-manifest.sh" _manifest_build_arch)" 'runtime_wheels_arch_chain "$1" || return $?'
-t_assert_contains "$(t_fn_src "${SCRIPTS}/build-cross-chain.sh" _chain_validate_stages)" "runtime_wheels_source_mode >/dev/null || exit 2" \
+t_assert_contains "$(t_fn_src "${SCRIPTS}/build-cross-chain.sh" _chain_validate_knobs)" "runtime_wheels_source_mode >/dev/null || exit 2" \
   "a typo stops the chain at its start, not at the runtime lane hours later"
 t_assert_contains "$(cat "${SCRIPTS}/lib-orchestrator.sh")" 'source "${_LIB_ORCHESTRATOR_DIR}/lib-runtime-wheels.sh"'
 t_assert_eq "" "$(grep -ln 'lib-runtime-wheels\|source=linux/scripts,\|linux/scripts/ ' "${SCRIPTS}"/../Dockerfile* 2>/dev/null || true)" \

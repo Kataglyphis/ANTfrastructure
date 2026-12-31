@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# How long a --no-push handoff layout lives, and whether the next one fits. docs/linux-cross-builds.md#the-handoff-layouts-lifetime
+# How long a handoff layout lives, and whether the next one fits. docs/linux-cross-builds.md#the-handoff-layouts-lifetime
 [ -n "${_CROSS_HANDOFF_LIFETIME_SH_LOADED:-}" ] && return 0
 _CROSS_HANDOFF_LIFETIME_SH_LOADED=1
 
@@ -36,6 +36,9 @@ cross_handoff_has_consumer() {
 
 _cross_handoff_done_dir() { printf '%s' "${CROSS_CONTEXT_WORKDIR}/.consumers-done"; }
 
+# One marker per layout whose upload is queued or running; docs/stage-uploads.md
+cross_handoff_uploads_dir() { printf '%s' "${CROSS_CONTEXT_WORKDIR}/.uploads"; }
+
 # <stage> <arch> [skip]: 0 while a reader other than <skip> has not finished its build; unknown counts as pending.
 cross_handoff_pending() {
   local consumers c
@@ -59,16 +62,49 @@ _cross_handoff_parent_of() {
 
 # <stage> <arch>: records the stage's build as done, then removes its parent's layout once no reader is left.
 cross_handoff_release_parent() {
-  local parent parent_arch dir
+  local parent parent_arch
   [ -n "${CROSS_CONTEXT_WORKDIR:-}" ] && [ -d "${CROSS_CONTEXT_WORKDIR}" ] || return 0
   mkdir -p "$(_cross_handoff_done_dir)" || return 0
   : > "$(_cross_handoff_done_dir)/$(cross_handoff_name "$1" "${2:-}")" || return 0
   _cross_handoff_parent_of "$1" "${2:-}" parent parent_arch || return 0
-  dir="${CROSS_CONTEXT_WORKDIR}/$(cross_handoff_name "${parent}" "${parent_arch}")"
+  _cross_handoff_drop_idle "${parent}" "${parent_arch}"
+}
+
+# <stage> <arch>: removes the layout once its upload and every reader are through.
+_cross_handoff_drop_idle() {
+  local name dir
+  name="$(cross_handoff_name "$1" "${2:-}")"
+  dir="${CROSS_CONTEXT_WORKDIR}/${name}"
   [ -d "${dir}" ] || return 0
-  cross_handoff_pending "${parent}" "${parent_arch}" && return 0
-  log "[handoff] every reader of $(basename "${dir}") is built; removing its layout ($(_cross_handoff_gib "$(_cross_handoff_dir_bytes "${dir}")") GiB)"
+  if [ -e "$(cross_handoff_uploads_dir)/${name}" ]; then return 0; fi
+  cross_handoff_pending "$1" "${2:-}" && return 0
+  log "[handoff] every reader of ${name} is built; removing its layout ($(_cross_handoff_gib "$(_cross_handoff_dir_bytes "${dir}")") GiB)"
   rm -rf -- "${dir}"
+}
+
+# <layout name>: its upload is through. The marker goes before the readers are read, as they are marked done before it is.
+cross_handoff_uploaded() {
+  local name="$1" stage="${1%%-*}" arch=""
+  rm -f -- "$(cross_handoff_uploads_dir)/${name}" || return 1
+  [ "${name}" = "${stage}" ] || arch="${name#*-}"
+  _cross_handoff_drop_idle "${stage}" "${arch}"
+}
+
+# <stage> <arch> <label>: 1 when a layout beside the disk floor would not fit, so that stage uploads inline instead.
+cross_handoff_upload_fits() {
+  local label="$3" up up_arch layout free need floor="${CROSS_DISK_GUARD_GB:-40}"
+  need=$(( 60 * 1073741824 ))
+  case "${floor}" in ''|*[!0-9]*) floor=40 ;; esac
+  free="$(_cross_handoff_free_bytes "${CROSS_CONTEXT_WORKDIR}")"
+  [ -n "${free}" ] || return 0
+  if _cross_handoff_parent_of "$1" "${2:-}" up up_arch; then
+    layout="${CROSS_CONTEXT_WORKDIR}/$(cross_handoff_name "${up}" "${up_arch}")"
+    # The child holds every layer of its parent and adds its own.
+    if [ -d "${layout}" ]; then need=$(( $(_cross_handoff_dir_bytes "${layout}") * 3 / 2 )); fi
+  fi
+  [ "${free}" -lt "$(( need + floor * 1073741824 ))" ] || return 0
+  warn "[handoff] ${label}: $(_cross_handoff_gib "${free}") GiB free, ~$(_cross_handoff_gib "${need}") GiB for a layout beside the ${floor} GiB floor; this stage waits for its own upload"
+  return 1
 }
 
 # <tag>: the bytes `nerdctl save` writes, its config and layer blobs; empty when unknown.

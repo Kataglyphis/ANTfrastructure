@@ -38,5 +38,29 @@
   "replace": "true",
   "test": "bash linux/scripts/tests/test-onnx-webgpu-native-build.sh",
   "why": "The GPU producer must build its native probe before receipt publication and FT reconfiguration."
+ },
+ {
+  "id": "lib.onnx-cuda-jobs-eight-cicc-ceiling",
+  "target": "linux/scripts/03-media/build/onnxruntime/build/30-build-native-nvidia.sh",
+  "find": "  max=$(( 8 / threads ))\n",
+  "replace": "  max=$(( 64 / threads ))\n",
+  "test": "bash linux/scripts/tests/test-onnx-build-summary.sh",
+  "why": "cicc peaks at 6 GB, so more than eight can exhaust the host"
+ },
+ {
+  "id": "lib.onnx-cuda-jobs-threads-reach-ort",
+  "target": "linux/scripts/03-media/build/onnxruntime/build/30-build-native-nvidia.sh",
+  "find": "  --nvcc_threads       \"${ONNX_NVCC_THREADS}\"\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-onnx-build-summary.sh",
+  "why": "ORT falls back to four threads, and eight jobs then run 32 cicc"
+ },
+ {
+  "id": "lib.onnx-cuda-jobs-two-at-least",
+  "target": "linux/scripts/03-media/build/onnxruntime/build/30-build-native-nvidia.sh",
+  "find": "  [ \"${jobs}\" -ge 2 ] 2>/dev/null || jobs=2\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-onnx-build-summary.sh",
+  "why": "one file at a time takes hours"
  }
 ]
