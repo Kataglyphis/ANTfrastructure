@@ -16,13 +16,17 @@ on:
         description: Run the windows-2025 detach checks (no image pull, minutes).
         type: boolean
         default: true
+      order:
+        description: Time the full cleanup before the pull against the same cleanup beside it, three x64 runners each.
+        type: boolean
+        default: false
 
 permissions:
   contents: read
 
 # Per input set, so a quick detach-only dispatch does not cancel a full run.
 concurrency:
-  group: ci-host-speed-probe-${{ github.ref }}-${{ inputs.windows }}-${{ inputs.linux }}-${{ inputs.detach }}
+  group: ci-host-speed-probe-${{ github.ref }}-${{ inputs.windows }}-${{ inputs.linux }}-${{ inputs.detach }}-${{ inputs.order }}
   cancel-in-progress: true
 
 jobs:
@@ -376,3 +380,91 @@ jobs:
           name: probe-disk-${{ matrix.variant }}
           path: ${{ runner.temp }}/probe-disk.csv
           if-no-files-found: error
+
+  # Both orders delete the same things; the runner's images go first in both, since a prune beside the pull would race it.
+  linux-order:
+    name: linux order ${{ matrix.order }} (${{ matrix.sample }})
+    if: ${{ inputs.order }}
+    runs-on: ubuntu-26.04
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        order: [before, beside]
+        sample: [1, 2, 3]
+    env:
+      IMAGE_ACTION: .github/actions/prepare-linux-ci-host
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 1
+          submodules: false
+
+      - name: Resolve the image
+        id: image
+        run: echo "ref=$(bash linux/scripts/ci-image-ref.sh)" >> "${GITHUB_OUTPUT}"
+
+      # Every 5 s: bytes used and available on the root filesystem, which holds the image store.
+      - name: Start the disk sampler and the clock
+        run: |
+          csv="${RUNNER_TEMP}/probe-disk.csv"
+          echo 'epoch,used_b,avail_b' > "${csv}"
+          sample() {
+            while true; do
+              echo "$(date +%s),$(df -B1 --output=used,avail / | tail -1 | awk '{print $1","$2}')" >> "${csv}"
+              sleep 5
+            done
+          }
+          sample > /dev/null 2>&1 < /dev/null &
+          echo "T0=$(date +%s)" >> "${GITHUB_ENV}"
+
+      - name: Remove the runner's own images
+        run: docker image prune --all --force > /dev/null
+
+      - name: Start the pull beside the cleanup
+        if: ${{ matrix.order == 'beside' }}
+        env:
+          IMAGE: ${{ steps.image.outputs.ref }}
+        run: |
+          state="${RUNNER_TEMP}/prologue-pull"
+          nohup bash "${IMAGE_ACTION}/pull-image.sh" "${IMAGE}" 3 1800 "${state}" > "${state}.log" 2>&1 < /dev/null &
+
+      - name: Mark the cleanup start
+        run: echo "C0=$(date +%s)" >> "${GITHUB_ENV}"
+
+      - name: Free disk space on host
+        uses: jlumbroso/free-disk-space@54081f138730dfa15788a46383842cd2f914a1be # main 2026-08-08
+        with:
+          tool-cache: true
+          android: true
+          dotnet: true
+          haskell: true
+          large-packages: true
+          docker-images: false
+          swap-storage: true
+
+      - name: Mark the cleanup end
+        run: echo "C1=$(date +%s)" >> "${GITHUB_ENV}"
+
+      - name: Pull after the cleanup
+        if: ${{ matrix.order == 'before' }}
+        env:
+          IMAGE: ${{ steps.image.outputs.ref }}
+        run: bash "${IMAGE_ACTION}/pull-image.sh" "${IMAGE}" 3 1800 "${RUNNER_TEMP}/prologue-pull"
+
+      - name: Wait for the pull
+        run: |
+          state="${RUNNER_TEMP}/prologue-pull"
+          for _ in $(seq 1 900); do [ -f "${state}.rc" ] && break; sleep 2; done
+          echo "T1=$(date +%s)" >> "${GITHUB_ENV}"
+          [ "$(cat "${state}.rc")" = 0 ] || { cat "${state}.log"; exit 1; }
+
+      - name: TIMING
+        env:
+          ORDER: ${{ matrix.order }}
+        run: |
+          csv="${RUNNER_TEMP}/probe-disk.csv"
+          read -r start_gb min_gb <<< "$(awk -F, 'NR == 2 { s = $3 } NR > 1 && (m == "" || $3 < m) { m = $3 } END { printf "%.1f %.1f", s / 1e9, m / 1e9 }' "${csv}")"
+          end_gb="$(df -B1 --output=avail / | tail -1 | awk '{printf "%.1f", $1 / 1e9}')"
+          line="TIMING order=${ORDER} prologue_s=$(( T1 - T0 )) cleanup_s=$(( C1 - C0 )) pull_s=$(cat "${RUNNER_TEMP}/prologue-pull.seconds") start_gb=${start_gb} min_gb=${min_gb} end_gb=${end_gb}"
+          echo "${line}" | tee -a "${GITHUB_STEP_SUMMARY}"
