@@ -23,6 +23,11 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+## 2026-12-31 — The dartdoc guide parser moves to markdown-it-py 4.4.0
+
+- `quality/dartdoc` pins 4.4.0. The published image carries 4.2.0, so a guide-rendering docs site needs the image that the next
+  rebuild publishes. This lands directly before that rebuild.
+
 ## 2026-12-31 — The Linux chain no longer waits for its uploads
 
 - A stage of a pushing chain uploads while the next one builds ([docs](docs/stage-uploads.md)). The next stage reads the

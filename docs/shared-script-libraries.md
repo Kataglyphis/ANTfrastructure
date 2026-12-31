@@ -1153,7 +1153,7 @@ recording executables; it does not substitute for that real documentation build.
    `quality/dartdoc/uv.lock` pins. In the image that is
    `/opt/venv/bin/python3` (see [The parser in the image](#the-parser-in-the-image));
 3. otherwise, with `CI=true` or inside the image (`/opt/venv` exists), it fails:
-   `python3 (...) lacks markdown-it-py 4.2.0; CI and the image never download it`;
+   `python3 (...) lacks markdown-it-py <version>; CI and the image never download it`;
 4. on a workstation without the image, a uv venv at `DARTDOC_BUILD_VENV_DIR` with
    the parser and dependencies locked by `quality/dartdoc/uv.lock`. An explicit
    `DARTDOC_BUILD_REQUIREMENTS` still installs the caller's requirements file.
