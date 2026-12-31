@@ -1,0 +1,125 @@
+# Probe only, never merged: the bundled lint job over the family's repositories.
+name: Probe bundled lint
+on:
+  push:
+    branches: [ci/probe-bundled-lint]
+permissions:
+  contents: read
+jobs:
+  oxidant:
+    uses: ./.github/workflows/lint-gates.yml
+    with:
+      probe-repository: Kataglyphis/OxidANT
+      hub-checkout: true
+      submodules: 'true'
+      python-static: strict
+      security-audit: true
+      renovate-entrypoint: true
+      powershell-path: 'scripts'
+      powershell-strict: true
+      powershell-analyzer-strict: true
+      submodule-pins: true
+  beschleunigerballett:
+    uses: ./.github/workflows/lint-gates.yml
+    with:
+      probe-repository: Kataglyphis/BeschleunigerBallett
+      hub-checkout: true
+      submodules: 'true'
+      python-static: report-only
+      security-audit: true
+      renovate-entrypoint: true
+      powershell-path: 'scripts'
+      powershell-strict: false
+      powershell-analyzer-strict: false
+      submodule-pins: true
+  accelerantgine:
+    uses: ./.github/workflows/lint-gates.yml
+    with:
+      probe-repository: Kataglyphis/AccelerANTgine
+      hub-checkout: true
+      submodules: 'true'
+      python-static: strict
+      security-audit: true
+      renovate-entrypoint: true
+      powershell-path: 'scripts'
+      powershell-strict: true
+      powershell-analyzer-strict: false
+      submodule-pins: true
+  orchestrant:
+    uses: ./.github/workflows/lint-gates.yml
+    with:
+      probe-repository: Kataglyphis/OrchestrANT
+      hub-checkout: true
+      submodules: 'true'
+      python-static: report-only
+      security-audit: true
+      renovate-entrypoint: true
+      powershell-path: 'scripts/windows'
+      powershell-strict: true
+      powershell-analyzer-strict: false
+      submodule-pins: true
+  omniaccelerant:
+    uses: ./.github/workflows/lint-gates.yml
+    with:
+      probe-repository: Kataglyphis/OmniAccelerANT
+      hub-checkout: true
+      submodules: 'true'
+      python-static: strict
+      security-audit: true
+      renovate-entrypoint: true
+      powershell-path: 'scripts'
+      powershell-strict: false
+      powershell-analyzer-strict: false
+      submodule-pins: true
+  webdavclient:
+    uses: ./.github/workflows/lint-gates.yml
+    with:
+      probe-repository: Kataglyphis/WebDavClient
+      hub-checkout: true
+      submodules: 'true'
+      python-static: report-only
+      security-audit: true
+      renovate-entrypoint: true
+      powershell-path: 'scripts/windows'
+      powershell-strict: false
+      powershell-analyzer-strict: false
+      submodule-pins: true
+  modelant:
+    uses: ./.github/workflows/lint-gates.yml
+    with:
+      probe-repository: Kataglyphis/ModelANT
+      hub-checkout: true
+      submodules: 'true'
+      python-static: report-only
+      security-audit: true
+      renovate-entrypoint: true
+      powershell-path: ''
+      powershell-strict: true
+      powershell-analyzer-strict: true
+      submodule-pins: true
+  jotrockenmitlocken:
+    uses: ./.github/workflows/lint-gates.yml
+    with:
+      probe-repository: Kataglyphis/jotrockenmitlocken
+      hub-checkout: true
+      submodules: 'true'
+      python-static: report-only
+      security-audit: true
+      renovate-entrypoint: true
+      powershell-path: ''
+      powershell-strict: true
+      powershell-analyzer-strict: true
+      submodule-pins: true
+  documantation:
+    uses: ./.github/workflows/lint-gates.yml
+    with:
+      probe-repository: Kataglyphis/DocumANTation
+      hub-checkout: true
+      submodules: 'true'
+      python-static: report-only
+      security-audit: true
+      renovate-entrypoint: true
+      powershell-path: ''
+      powershell-strict: true
+      powershell-analyzer-strict: true
+      submodule-pins: true
