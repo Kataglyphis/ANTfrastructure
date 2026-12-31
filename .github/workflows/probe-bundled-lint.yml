@@ -14,7 +14,7 @@ jobs:
     with:
       probe-repository: Kataglyphis/OxidANT
       hub-checkout: true
-      submodules: 'true'
+      submodules: ${{ 'true' }}
       python-static: strict
       security-audit: true
       renovate-entrypoint: true
@@ -27,7 +27,7 @@ jobs:
     with:
       probe-repository: Kataglyphis/BeschleunigerBallett
       hub-checkout: true
-      submodules: 'true'
+      submodules: ${{ 'true' }}
       python-static: report-only
       security-audit: true
       renovate-entrypoint: true
@@ -40,7 +40,7 @@ jobs:
     with:
       probe-repository: Kataglyphis/AccelerANTgine
       hub-checkout: true
-      submodules: 'true'
+      submodules: ${{ 'true' }}
       python-static: strict
       security-audit: true
       renovate-entrypoint: true
@@ -53,7 +53,7 @@ jobs:
     with:
       probe-repository: Kataglyphis/OrchestrANT
       hub-checkout: true
-      submodules: 'true'
+      submodules: ${{ 'true' }}
       python-static: report-only
       security-audit: true
       renovate-entrypoint: true
@@ -66,7 +66,7 @@ jobs:
     with:
       probe-repository: Kataglyphis/OmniAccelerANT
       hub-checkout: true
-      submodules: 'true'
+      submodules: ${{ 'true' }}
       python-static: strict
       security-audit: true
       renovate-entrypoint: true
@@ -79,7 +79,7 @@ jobs:
     with:
       probe-repository: Kataglyphis/WebDavClient
       hub-checkout: true
-      submodules: 'true'
+      submodules: ${{ 'true' }}
       python-static: report-only
       security-audit: true
       renovate-entrypoint: true
@@ -92,7 +92,7 @@ jobs:
     with:
       probe-repository: Kataglyphis/ModelANT
       hub-checkout: true
-      submodules: 'true'
+      submodules: ${{ 'true' }}
       python-static: report-only
       security-audit: true
       renovate-entrypoint: true
@@ -105,7 +105,7 @@ jobs:
     with:
       probe-repository: Kataglyphis/jotrockenmitlocken
       hub-checkout: true
-      submodules: 'true'
+      submodules: ${{ 'true' }}
       python-static: report-only
       security-audit: true
       renovate-entrypoint: true
@@ -118,7 +118,7 @@ jobs:
     with:
       probe-repository: Kataglyphis/DocumANTation
       hub-checkout: true
-      submodules: 'true'
+      submodules: ${{ 'true' }}
       python-static: report-only
       security-audit: true
       renovate-entrypoint: true
