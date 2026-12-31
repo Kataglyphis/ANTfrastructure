@@ -278,7 +278,7 @@
   "replace": " 2>/dev/null | false || \\\n",
   "test": "bash linux/scripts/tests/test-gcc-tarball-verification.sh",
   "why": "gpg's own first keyserver contact stalls the compiler stage for over two minutes"
- },
+ },
  {
   "id": "cross-build.gcc-jobs-use-the-host",
   "target": "linux/scripts/02-toolchain/build-gcc.sh",
