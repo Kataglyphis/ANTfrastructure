@@ -129,9 +129,9 @@ The image's `include-what-you-use` is built on an older clang than the build, so
 module files: a unit that declares or imports a module fails with "PCH file uses a newer PCH format". The
 `myproject_ENABLE_IWYU` option is OFF, as it only ever set the property on the INTERFACE target
 `myproject_options`, which reaches no compile. Instead `code_quality_find_iwyu_files <root>...` lists the units
-without a module declaration or import, and `code_quality_run_iwyu <compile-db-dir> <log> <file>...` runs
-`iwyu_tool` from `PATH` over them (`CODE_QUALITY_IWYU_ARGS`) and prints how many files have suggestions. It is a
-report: suggestions stay green, and only a unit IWYU did not grade is red (owner, CON295 (a)). The
+that reach no module, not even through a header, and `code_quality_run_iwyu <compile-db-dir> <log> <file>...` runs
+`iwyu_tool` from `PATH` over them (`CODE_QUALITY_IWYU_ARGS`) and prints how many files have suggestions.
+Suggestions stay green, and only a unit IWYU did not grade is red (owner, CON295 (a)). The
 driver's exit status cannot say which, so each requested unit must appear in the log with an include list or as
 correct; a missing driver, a driver that stopped early and a unit absent from the compile DB all fail that count.
 
