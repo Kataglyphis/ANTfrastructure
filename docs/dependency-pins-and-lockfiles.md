@@ -701,8 +701,7 @@ transitive entries. A current CLI can therefore scan and update other repository
 dependencies without making report or dry-run modes mutate this baseline.
 
 `overrides` in that `package.json`, when present, holds security pins only: a dependency Renovate pins exactly
-at a vulnerable version (markdown-it 15.0.2 → 15.0.3, GHSA-gfr2-rv44-r23c and GHSA-vfgh-jcmw-g37q). Drop an entry once a Renovate bump depends on the fixed version itself.
-The current tracked Renovate release pins fixed markdown-it directly, so its former override is gone.
+at a vulnerable version. Drop an entry once a Renovate bump depends on the fixed version itself.
 Renovate 45.60.5 needs these: minimatch 11.0.31 under its subtree, glob 15.0.20 for `cacache`, rimraf 6.1.7 for `gaxios`, and
 cross-spawn 8.0.0, tar 8.2.3, css-what 8.1.0 and domutils 4.1.2 everywhere. `npm audit` then finds nothing. Two stay: deepmerge 4.3.1 has no patched release (GHSA-gcqx-w48m-w2h4), and bunyan's optional
 `mv → rimraf 2 → glob 6` serves only its rotating-file stream, which Renovate's logger refuses, and rimraf 6 would
@@ -781,8 +780,8 @@ The Windows arm64 bundle stays on Torch 2.14.1 with upstream's `0.29.1a0+cpu` cp
 is the newest [published arm64 wheel](https://download.pytorch.org/whl/cpu/torchvision/). Its
 `WHEEL_URL_GROUPS` pins are held apart from `PYTORCH_VERSION`.
 `PYTORCH_CUDA_INDEX` names the CUDA line the nvidia images install. `bump_versions.py` reports
-the newest line that serves the torch pin on all three platforms. Upstream builds one torchvision per CUDA
-major and serves it on each index, so cu135 brings `torchvision +cu134`; the venv probe accepts that for torchvision alone. `consumer_pins.py` fails a
+the newest line that serves the torch pin on all three platforms. Upstream serves one torchvision per CUDA
+major, so cu135 brings `torchvision +cu134`; the venv probe accepts that for torchvision alone. `consumer_pins.py` fails a
 consumer whose CUDA extra or uv.lock torch rows differ.
 
 OrchestrANT's `.github/renovate.json` extracts each `pytorch/pytorch` and
