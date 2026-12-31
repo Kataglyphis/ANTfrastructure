@@ -288,7 +288,7 @@ needs green, proves every entry.
 
 | job | runs | timeout |
 | --- | --- | --- |
-| `preflight` | `PREFLIGHT_SKIP=mutations bash linux/scripts/preflight.sh` — every other slug | 45 min |
+| `preflight` | `preflight-ci.sh`: every slug but this and [`script-tests`](test-tiers.md#shares-for-parallel-jobs) | 45 min |
 | `mutations` × 16 (shards `0`–`15`, `fail-fast: false`) | `PREFLIGHT_ONLY=mutations PREFLIGHT_MUTATION_SHARD=K/16 PREFLIGHT_MUTATION_COSTS=docs/scripts/mutation-costs.json bash linux/scripts/preflight.sh`, which passes `--shard K/16 --shard-costs …` to `verify_mutations.py` | 30 min each |
 
 The jobs prove shard K of one deterministic plan, so they prove every entry exactly

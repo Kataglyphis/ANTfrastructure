@@ -52,6 +52,13 @@ export HADOLINT_CACHE_DIR="${HADOLINT_CACHE_DIR:-${TMPDIR:-/tmp}}" ACTIONLINT_CA
 # RUN_TESTS_TIER: unit, integration or all; only a '# test-tier: integration' line makes a suite integration. See docs/test-tiers.md
 TIER="${RUN_TESTS_TIER:-all}"
 case "${TIER}" in unit | integration | all) ;; *) echo "run-tests: RUN_TESTS_TIER is unit, integration or all, not '${TIER}'" >&2; exit 2 ;; esac
+# RUN_TESTS_SHARD: K/N runs every Nth selected suite from the Kth, K from 0. See docs/test-tiers.md#shares-for-parallel-jobs
+SHARD="${RUN_TESTS_SHARD:-0/1}"
+if ! [[ "${SHARD}" =~ ^(0|[1-9][0-9]*)/([1-9][0-9]*)$ ]] || [ "${SHARD%/*}" -ge "${SHARD#*/}" ]; then
+  echo "run-tests: RUN_TESTS_SHARD is K/N with K from 0 to N-1, not '${SHARD}'" >&2
+  exit 2
+fi
+SELECTED=0
 # RUN_TESTS_BUDGET: the pre-push hook's seconds on a slow host; the suites past it are CI's. See docs/push-budget.md
 : "${RUN_TESTS_BUDGET:=}"
 # RUN_TESTS_RANGE: space-separated git ranges; only test_impact.py's suites run, and a selector that fails runs every suite.
@@ -72,7 +79,7 @@ fi
 # RUN_TESTS_ONLY: these suite files and no other; a name that matches none leaves nothing to run, which fails.
 for _name in ${RUN_TESTS_ONLY:-}; do PICKED["${_name}"]=1; done
 # A suite that drives run-tests.sh itself must not inherit this run's selection.
-unset RUN_TESTS_RANGE RUN_TESTS_TIER RUN_TESTS_ONLY RUN_TESTS_BUDGET
+unset RUN_TESTS_RANGE RUN_TESTS_TIER RUN_TESTS_ONLY RUN_TESTS_BUDGET RUN_TESTS_SHARD
 
 SUITE_NAMES=()
 if [ -n "${ROOT}" ]; then
@@ -93,6 +100,8 @@ for suite in "${SUITES_HERE[@]}"; do
     if grep -qx '# test-tier: integration' "${suite}"; then _tier=integration; fi
     [ "${_tier}" = "${TIER}" ] || continue
   fi
+  SELECTED=$((SELECTED + 1))
+  [ "$(((SELECTED - 1) % ${SHARD#*/}))" -eq "${SHARD%/*}" ] || continue
   mkdir "${_RUN_TMP}/${#SUITE_NAMES[@]}" || exit 2
   _run=(bash)
   # shellcheck disable=SC2206 # PREFLIGHT_PYTHON may be a command line
@@ -146,6 +155,8 @@ done
 if [ "${#FAILED[@]}" -gt 0 ]; then
   printf '\n%d suite(s) failed: %s\n' "${#FAILED[@]}" "${FAILED[*]}" >&2
   exit 1
+elif [ "${#SUITE_NAMES[@]}" -eq 0 ] && [ "${SELECTED}" -gt 0 ]; then
+  printf '\nShare %s holds none of the %d selected suite(s); the other shares run them.\n' "${SHARD}" "${SELECTED}"
 elif [ "$((SUITES - ${#SKIPPED[@]}))" -eq 0 ]; then
   printf '\nNo linux script test suites ran successfully (discovered: %d, skipped: %d).\n' "${SUITES}" "${#SKIPPED[@]}" >&2
   exit 1

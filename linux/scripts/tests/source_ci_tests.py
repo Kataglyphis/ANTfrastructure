@@ -22,6 +22,7 @@ from source_ci.common import WORKFLOWS, dispatch_record, read, save
 seal = runpy.run_path(str(SCRIPTS / "seal-mutation-unit.py"))
 # The hub workflow's mutation jobs; the auditor reads the count from the workflow at the tested head.
 SHARDS = 9
+PARTS = 2
 
 
 class SourceFixtures(unittest.TestCase):
@@ -63,7 +64,8 @@ class SourceFixtures(unittest.TestCase):
             "path": ".github/workflows/" + row["file"], "name": row["file"]})
         names = ["source tests"]
         if index == 1:
-            names = ["preflight", "submodule-cycles", *(f"mutations ({number})" for number in range(SHARDS))]
+            names = ["preflight", "submodule-cycles", *(f"mutations ({number})" for number in range(SHARDS)),
+                     *(f"script-tests ({number})" for number in range(PARTS))]
         if index == 3:
             names.append("docs / Publish the site")
         jobs = []
@@ -73,7 +75,9 @@ class SourceFixtures(unittest.TestCase):
                          "status": "completed", "conclusion": "skipped" if name.startswith("docs /") else "success"})
             text = self.head + "\nsource assertions passed\n"
             if name == "preflight":
-                text += "All preflight checks passed.\nAll linux script test suites passed (2 suites, 30 assertions)\n"
+                text += "All preflight checks passed.\n"
+            if name.startswith("script-tests ("):
+                text += "All linux script test suites passed (2 suites, 30 assertions)\n"
             if name.startswith("mutations ("):
                 text += (f"stamp [1/1] bites test.{number - 2} caught\n"
                          f"coverage: proved 1 of 1 selected; 0 delegated to CI, 0 skipped by this host; the manifest holds {SHARDS}\n")
@@ -92,7 +96,7 @@ class SourceFixtures(unittest.TestCase):
 
     def git(self, _root: Path, command: str, selection: str) -> bytes:
         if command == "show" and selection.endswith(".github/workflows/linux-x64.yml"):
-            return f"    strategy:\n      matrix:\n        shard: [{', '.join(map(str, range(SHARDS)))}]\n".encode()
+            return f"    strategy:\n      matrix:\n        shard: [{', '.join(map(str, range(SHARDS)))}]\n        part: [{', '.join(map(str, range(PARTS)))}]\n".encode()
         return json.dumps(self.manifest).encode() if command == "show" else ("c" * 40).encode()
 
     def audit(self) -> None:
@@ -107,6 +111,7 @@ class SourceFixtures(unittest.TestCase):
         self.audit()
         result = read(self.args.output)
         self.assertEqual((result["linux_unique_mutations"], result["native_windows_tests"], len(result["runs"])), (SHARDS, 20, 5))
+        self.assertEqual((result["linux_suites"], result["linux_assertions"]), (2 * PARTS, 30 * PARTS))
         with self.assertRaises(FileExistsError):
             combined.run(self.args)
 
@@ -122,6 +127,14 @@ class SourceFixtures(unittest.TestCase):
         self.manifest.append(self.manifest[0])
         with self.assertRaises(ValueError):
             linux.run(self.args)
+
+    def test_linux_every_share_of_the_suites_counts(self) -> None:
+        target = self.root / f"source-ci-{100 + 2 + SHARDS + 1}.log"
+        original = target.read_text()
+        for old, new in [("2 suites", "0 suites"), ("All linux", "Some linux"), (self.head, "wrong-checkout")]:
+            target.write_text(original.replace(old, new))
+            with self.subTest(new=new), self.assertRaises(ValueError):
+                linux.run(self.args)
 
     def test_linux_job_and_tree_identity(self) -> None:
         path = self.args.jobs

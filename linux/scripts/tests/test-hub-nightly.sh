@@ -49,13 +49,13 @@ _full_history() {
   t_assert_eq "0" "$(_w "${WF}/linux-x64.yml" "V.value(V.value(job('$1', 'steps')[0], 'with'), 'fetch-depth')")" \
     "$1: a shallow merge commit has no merge base with the base branch, and the diff fails"
 }
-# _shard_setup <job>: the job sets the runner up as the mutation shards do.
+# _shard_setup <job>: the job sets the runner up as the mutation shards do, its receipt check and guards aside.
 _shard_setup() {
-  t_assert_eq "True" "$(_w "${WF}/linux-x64.yml" "plain(job('$1', 'steps'))[1:-1] == plain(job('mutations', 'steps'))[1:-1]")" \
+  t_assert_eq "True" "$(_w "${WF}/linux-x64.yml" "[{k: v for k, v in s.items() if k != 'if' or not v.endswith(\"steps.receipt.outputs.proved != 'true'\")} for s in plain(job('$1', 'steps'))[1:-1] if s.get('id') not in ('receipt', 'scope')] == plain(job('mutations', 'steps'))[1:-1]")" \
     "$1: without the shards' setup a suite fails on the runner, not on its subject"
 }
 
-t_case "linux-x64.yml: develop runs it nightly; a pull request runs preflight and its own mutants"
+t_case "linux-x64.yml: develop runs it nightly; a pull request runs preflight, the suites and its own mutants"
 t_assert_eq "True" "$(_w "${WF}/linux-x64.yml" "'workflow_call' in on and 'workflow_dispatch' in on")" \
   "nightly.yml calls the lane, so it needs workflow_call"
 t_assert_eq "False" "$(_w "${WF}/linux-x64.yml" "'push' in on")" \
@@ -75,8 +75,14 @@ t_assert_eq "None" "$(_w "${WF}/linux-x64.yml" "job('submodule-cycles', 'if')")"
   "submodule-cycles is a required check on develop and must run on the pull request"
 t_assert_eq "bash linux/scripts/preflight-ci.sh|RUN_TESTS_TIER=integration bash linux/scripts/tests/run-tests.sh" \
   "$(_w "${WF}/linux-x64.yml" "V.value(job('preflight', 'steps')[-2], 'run') + '|' + V.value(job('integration', 'steps')[-1], 'run')")" \
-  "preflight-ci.sh picks T1 or the full run from pr_risk.py; the integration job runs the other tier"
+  "preflight-ci.sh runs the gates; the integration job runs the tier the shares leave"
+t_assert_eq "None" "$(_w "${WF}/linux-x64.yml" "job('script-tests', 'if')")" "a pull request whose suites never ran merges a red one"
+t_assert_eq "RUN_TESTS_SHARD=\"\${{ matrix.part }}/$(_w "${WF}/linux-x64.yml" "len(V.value(V.value(job('script-tests', 'strategy'), 'matrix'), 'part'))")\" bash linux/scripts/preflight-ci.sh" \
+  "$(_w "${WF}/linux-x64.yml" "V.value(job('script-tests', 'steps')[-1], 'run')")" "a matrix shorter than N leaves a share of the suites to nobody"
+t_assert_eq "True" "$(_w "${WF}/linux-x64.yml" "(lambda p: p == [str(i) for i in range(len(p))])([str(v) for v in V.value(V.value(job('script-tests', 'strategy'), 'matrix'), 'part')])")" "the shares are K = 0..N-1"
+_shard_setup script-tests
 _full_history preflight
+_full_history script-tests
 _shard_setup integration
 
 L="${WF}/linux-x64.yml"
@@ -85,8 +91,7 @@ _range='python3 docs/scripts/verify_mutations.py --push-range "origin/${BASE_REF
 _last() { _w "${L}" "V.value(job('pr-mutations', 'steps')[-1], '$1')"; }
 t_assert_eq "${_range}" "$(_last run)" "a range the hook already selects with, and no --delegate-webgpu: CI has the adapter"
 _base_diff_job pr-mutations
-t_assert_eq "True" "$(_w "${L}" "[{k: v for k, v in s.items() if k != 'if'} for s in plain(job('pr-mutations', 'steps'))[2:-1] if s.get('id') != 'scope'] == plain(job('mutations', 'steps'))[1:-1]")" \
-  "without the shards' setup the baselines fail unmutated and every entry reads vacuous"
+_shard_setup pr-mutations
 
 # _scope_step <key>: that key of the step whose id is scope.
 _scope_step() { _w "${L}" "next(V.value(s, '$1') for s in job('pr-mutations', 'steps') if V.value(s, 'id') == 'scope')"; }
@@ -97,8 +102,8 @@ t_assert_eq "\${{ steps.receipt.outputs.proved == 'true' && 'receipt' || steps.s
   "a proved receipt reads receipt, so the verdict tells it from a crashed scope step"
 t_assert_eq "30" "$(_w "${L}" "job('pr-mutations', 'timeout-minutes')")"
 
-t_case "preflight and pr-mutations: the base branch's receipt check, on a pull request only, guards every later step"
-for j in preflight pr-mutations; do
+t_case "preflight, script-tests and pr-mutations: the base branch's receipt check, on a pull request only, guards every later step"
+for j in preflight script-tests pr-mutations; do
   t_assert_eq "receipt github.event_name == 'pull_request'" "$(_w "${L}" "V.value(job('${j}', 'steps')[1], 'id') + ' ' + V.value(job('${j}', 'steps')[1], 'if')")" \
     "${j}: a push or nightly run must never read a receipt"
   t_assert_contains "$(_w "${L}" "V.value(job('${j}', 'steps')[1], 'run')")" "git show 'HEAD^1:linux/scripts/ci-proof-receipt.sh'" \

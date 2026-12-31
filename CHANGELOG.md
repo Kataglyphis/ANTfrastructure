@@ -23,6 +23,13 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+## 2026-12-31 — The script suites run beside the preflight gates
+
+- `linux-x64.yml` runs the suites in two `script-tests` jobs, one share each, while `preflight` runs every other gate. One job
+  did both and took 20 minutes, two thirds of it for the suites ([docs](docs/test-tiers.md#shares-for-parallel-jobs)).
+- `RUN_TESTS_SHARD=K/N` picks a share in `run-tests.sh`. An empty share is green only when the selection holds other suites.
+- `PR verdict` needs both shares, a risky pull request cannot pass without them, and one proof receipt covers all three jobs.
+
 ## 2026-12-31 — Agents remove unused images themselves
 
 - The permission in `shared/contracts/reclaim-permission.json` now covers images that no container uses, by exact name and

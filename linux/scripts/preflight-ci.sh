@@ -1,7 +1,11 @@
 #!/usr/bin/env bash
-# CI's preflight: a pull request pr_risk.py calls safe runs only its selected unit suites, any other run every unit suite. See docs/test-tiers.md#where-each-tier-runs
+# CI's preflight: every gate but the suites, or with RUN_TESTS_SHARD one share of the suites. See docs/test-tiers.md#where-each-tier-runs
 set -euo pipefail
 _DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+
+if [ -z "${RUN_TESTS_SHARD:-}" ]; then
+  PREFLIGHT_SKIP=mutations,script-tests exec bash "${_DIR}/preflight.sh"
+fi
 
 : "${GITHUB_EVENT_NAME:?the Actions event name}"
 if [ "${GITHUB_EVENT_NAME}" = pull_request ]; then
@@ -20,4 +24,4 @@ else
   echo "preflight-ci: every unit suite; the integration job runs the rest"
   export RUN_TESTS_TIER=unit
 fi
-PREFLIGHT_SKIP=mutations exec bash "${_DIR}/preflight.sh"
+exec bash "${_DIR}/tests/run-tests.sh"
