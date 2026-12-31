@@ -45,7 +45,7 @@ its own license terms.
 | oneDNN (libdnnl.so.3 beside the DNNL EP; amd64) | ONNX Runtime cmake/deps.txt | [github.com/uxlfoundation/oneDNN](https://github.com/uxlfoundation/oneDNN) | Apache 2.0; LICENSE and THIRD-PARTY-PROGRAMS ship in /usr/local/lib/onnxruntime-cpu/licenses/oneDNN and in the wheel's onnxruntime/licenses/oneDNN |
 | llguidance (static in GenAI) | ONNX Runtime GenAI deps.txt 94fa3912 | [github.com/microsoft/llguidance](https://github.com/microsoft/llguidance) | MIT |
 | ONNX Runtime GenAI | v0.20.0 | [github.com/microsoft/onnxruntime-genai](https://github.com/microsoft/onnxruntime-genai) | MIT; parts MPL-2.0, IJG, libpng |
-| LiteRT (TensorFlow Lite) | v2.5.0 | [www.tensorflow.org/lite](https://www.tensorflow.org/lite) | Apache 2.0 |
+| LiteRT (TensorFlow Lite) | v2.5.1 | [www.tensorflow.org/lite](https://www.tensorflow.org/lite) | Apache 2.0 |
 | LiteRT.js (@litertjs/*) | 2.6.0 | [github.com/google-ai-edge/LiteRT](https://github.com/google-ai-edge/LiteRT) | Apache 2.0 |
 | LiteRT-LM web (@litert-lm/core) | 0.21.0 | [github.com/google-ai-edge/LiteRT-LM](https://github.com/google-ai-edge/LiteRT-LM) | Apache 2.0 |
 | MediaPipe GenAI (@mediapipe/tasks-genai) | 0.10.30 | [github.com/google-ai-edge/mediapipe](https://github.com/google-ai-edge/mediapipe) | Apache 2.0 |
@@ -143,8 +143,8 @@ its own license terms.
 | TorchVision | v0.29.2 | [github.com/pytorch/vision](https://github.com/pytorch/vision) | BSD-3-Clause |
 | Flutter SDK | 3.50.4 | [flutter.dev](https://flutter.dev/) | BSD 3-Clause |
 | Flutter SDK (riscv64, main) | d2ed487e5b1552fb14459160f83229151411779a | [github.com/flutter/flutter](https://github.com/flutter/flutter) | BSD 3-Clause |
-| flet-cli (`flet-build`, amd64) | 1.2.0 | [github.com/flet-dev/flet](https://github.com/flet-dev/flet) | Apache 2.0 |
-| Flet desktop and web client (built from client/) | 1.2.0 | [github.com/flet-dev/flet](https://github.com/flet-dev/flet) | Apache 2.0 (Flet); its pub.dev packages BSD 3-Clause, MIT, Apache 2.0, BSD 2-Clause, MPL-2.0 (dbus, nm, upower), OFL 1.1 (Font Awesome) |
+| flet-cli (`flet-build`, amd64) | 1.2.3 | [github.com/flet-dev/flet](https://github.com/flet-dev/flet) | Apache 2.0 |
+| Flet desktop and web client (built from client/) | 1.2.3 | [github.com/flet-dev/flet](https://github.com/flet-dev/flet) | Apache 2.0 (Flet); its pub.dev packages BSD 3-Clause, MIT, Apache 2.0, BSD 2-Clause, MPL-2.0 (dbus, nm, upower), OFL 1.1 (Font Awesome) |
 | GTK 3 (libgtk-3-0t64, the Flet client's toolkit; bundles copy it with the libraries it needs) | 26.04 | [www.gtk.org](https://www.gtk.org/) | LGPLv2.1+ |
 | CPython for Android (:latest-android) | 3.15.3 | [github.com/python/cpython](https://github.com/python/cpython) | PSF License (CPython); MIT (python-build); bundled OpenSSL Apache 2.0 |
 | bzip2 (CPython for Android build) | bzip2-1.0.8-3 | [sourceware.org/bzip2](https://sourceware.org/bzip2/) | bzip2 license |
@@ -185,10 +185,10 @@ its own license terms.
 | --- | --- | --- | --- |
 | gersemi | locked in quality/gersemi/uv.lock | [github.com/BlankSpruce/gersemi](https://github.com/BlankSpruce/gersemi) | MPL 2.0 |
 | ShellCheck | v0.12.0 | [github.com/koalaman/shellcheck](https://github.com/koalaman/shellcheck) | GPLv3+ |
-| hadolint (amd64, arm64) | v2.19.0 | [github.com/hadolint/hadolint](https://github.com/hadolint/hadolint) | GPLv3 |
+| hadolint (amd64, arm64) | v2.20.0 | [github.com/hadolint/hadolint](https://github.com/hadolint/hadolint) | GPLv3 |
 | gitleaks (amd64, arm64) | 8.30.1 | [github.com/gitleaks/gitleaks](https://github.com/gitleaks/gitleaks) | MIT |
 | OrchestrANT | develop | [github.com/Kataglyphis/OrchestrANT](https://github.com/Kataglyphis/OrchestrANT) | MIT |
-| NumPy | 2.5.5 | [numpy.org](https://numpy.org/) | BSD 3-Clause |
+| NumPy | 2.6.0 | [numpy.org](https://numpy.org/) | BSD 3-Clause |
 | auditwheel (`/opt/venv`) | 6.8.2 | [github.com/pypa/auditwheel](https://github.com/pypa/auditwheel) | MIT |
 | brotli (`/opt/venv`, fontTools' WOFF2 codec) | 1.2.1 | [github.com/google/brotli](https://github.com/google/brotli) | MIT |
 | patchelf (`/opt/venv`, auditwheel's dependency) | 0.19.3.0 | [github.com/NixOS/patchelf](https://github.com/NixOS/patchelf) | GPLv3+ |
@@ -276,7 +276,7 @@ its own license terms.
 | ONNX Runtime GenAI | v0.20.0 | [github.com/microsoft/onnxruntime-genai](https://github.com/microsoft/onnxruntime-genai) | MIT; parts MPL-2.0, IJG, libpng |
 | OpenCV | 5.1.0 | [opencv.org](https://opencv.org/) | Apache 2.0; parts BSD, MIT, Intel IPP and others |
 | FFmpeg | n9.1 | [ffmpeg.org](https://ffmpeg.org/) | GPLv3+ (built with --enable-gpl --enable-version3); parts IJG, MIT, ISC, BSD |
-| LiteRT (TensorFlow Lite) | v2.5.0 | [www.tensorflow.org/lite](https://www.tensorflow.org/lite) | Apache 2.0 |
+| LiteRT (TensorFlow Lite) | v2.5.1 | [www.tensorflow.org/lite](https://www.tensorflow.org/lite) | Apache 2.0 |
 | LiteRT-LM | 0.21.0 | [github.com/google-ai-edge/LiteRT-LM](https://github.com/google-ai-edge/LiteRT-LM) | Apache 2.0 |
 | Apache TVM | v0.27.0 | [tvm.apache.org](https://tvm.apache.org/) | Apache 2.0 |
 | AMD AMF SDK headers (FFmpeg --enable-amf; rocm variant only) | v1.5.3 | [github.com/GPUOpen-LibrariesAndSDKs/AMF](https://github.com/GPUOpen-LibrariesAndSDKs/AMF) | MIT |
@@ -294,8 +294,8 @@ its own license terms.
 
 | Software | Version | Repository | License |
 | --- | --- | --- | --- |
-| llama.cpp HIP (ggml-hip.dll built from the pinned tag's source against TheRock, linking the image's HIP runtime; llama-server.exe and the other tools from the same tag's official Windows CPU zip) | 13815 | [github.com/ggml-org/llama.cpp](https://github.com/ggml-org/llama.cpp) | MIT; the zip carries no llama.cpp licence text, so LICENSE is fetched at the pinned tag (sha256-pinned) and ships in C:\runtime\opt\llama.cpp-hip\licenses\llama.cpp |
-| llama.cpp (official prebuilt Windows Vulkan release of the same build: ggml-vulkan.dll, llama-server.exe and the other tools) | 13815 | [github.com/ggml-org/llama.cpp](https://github.com/ggml-org/llama.cpp) | MIT; the zip carries no llama.cpp licence text, so the same tag's LICENSE (sha256-pinned) ships in C:\runtime\opt\llama.cpp-vulkan\licenses\llama.cpp |
+| llama.cpp HIP (ggml-hip.dll built from the pinned tag's source against TheRock, linking the image's HIP runtime; llama-server.exe and the other tools from the same tag's official Windows CPU zip) | 13852 | [github.com/ggml-org/llama.cpp](https://github.com/ggml-org/llama.cpp) | MIT; the zip carries no llama.cpp licence text, so LICENSE is fetched at the pinned tag (sha256-pinned) and ships in C:\runtime\opt\llama.cpp-hip\licenses\llama.cpp |
+| llama.cpp (official prebuilt Windows Vulkan release of the same build: ggml-vulkan.dll, llama-server.exe and the other tools) | 13852 | [github.com/ggml-org/llama.cpp](https://github.com/ggml-org/llama.cpp) | MIT; the zip carries no llama.cpp licence text, so the same tag's LICENSE (sha256-pinned) ships in C:\runtime\opt\llama.cpp-vulkan\licenses\llama.cpp |
 | LLVM OpenMP runtime (libomp.dll, bundled in both llama.cpp zips: CPU and Vulkan) | as bundled in the pinned llama.cpp zips (sha256-pinned; the two copies are byte-identical) | [github.com/llvm/llvm-project/tree/main/openmp](https://github.com/llvm/llvm-project/tree/main/openmp) | Apache 2.0 with LLVM Exceptions (older code also under the legacy NCSA/MIT terms); LICENSE-LLVM-OpenMP ships beside each copy, in C:\runtime\opt\llama.cpp-hip and C:\runtime\opt\llama.cpp-vulkan |
 
 ### MIGraphX + ORT plugin EP (rocm variant only)
@@ -600,7 +600,7 @@ If a link ever fails to resolve, the obligation stands: request the correspondin
 
 - **Licence:** GPL-3.0-only
 - **Source:** <https://github.com/hadolint/hadolint>
-- **Revision:** v2.19.0
+- **Revision:** v2.20.0
 
 ### patchelf (`/opt/venv`, auditwheel's dependency) — Linux Images
 

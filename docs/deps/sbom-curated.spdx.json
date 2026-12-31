@@ -250,7 +250,7 @@
     {
       "SPDXID": "SPDXRef-Package-Linux-Images-LiteRT-TensorFlow-Lite-2f6ea741",
       "name": "LiteRT (TensorFlow Lite)",
-      "versionInfo": "v2.5.0",
+      "versionInfo": "v2.5.1",
       "downloadLocation": "https://www.tensorflow.org/lite",
       "filesAnalyzed": false,
       "supplier": "NOASSERTION",
@@ -1134,7 +1134,7 @@
     {
       "SPDXID": "SPDXRef-Package-Linux-Images-flet-cli-flet-build-amd64-b3482b1f",
       "name": "flet-cli (`flet-build`, amd64)",
-      "versionInfo": "1.2.0",
+      "versionInfo": "1.2.3",
       "downloadLocation": "https://github.com/flet-dev/flet",
       "filesAnalyzed": false,
       "supplier": "NOASSERTION",
@@ -1147,7 +1147,7 @@
     {
       "SPDXID": "SPDXRef-Package-Linux-Images-Flet-desktop-and-web-client-built-from-client-12def77d",
       "name": "Flet desktop and web client (built from client/)",
-      "versionInfo": "1.2.0",
+      "versionInfo": "1.2.3",
       "downloadLocation": "https://pub.dev/",
       "filesAnalyzed": false,
       "supplier": "NOASSERTION",
@@ -1550,7 +1550,7 @@
     {
       "SPDXID": "SPDXRef-Package-Linux-Images-hadolint-amd64-arm64-09921d37",
       "name": "hadolint (amd64, arm64)",
-      "versionInfo": "v2.19.0",
+      "versionInfo": "v2.20.0",
       "downloadLocation": "https://github.com/hadolint/hadolint",
       "filesAnalyzed": false,
       "supplier": "NOASSERTION",
@@ -1558,7 +1558,7 @@
       "licenseConcluded": "GPL-3.0-only",
       "copyrightText": "NOASSERTION",
       "comment": "Image section: Linux Images / Runtime (Dockerfile.torch)",
-      "licenseComments": "Obligations: keep-notice, include-text, offer-source, state-changes, same-licence | Corresponding source required. Upstream: https://github.com/hadolint/hadolint at v2.19.0"
+      "licenseComments": "Obligations: keep-notice, include-text, offer-source, state-changes, same-licence | Corresponding source required. Upstream: https://github.com/hadolint/hadolint at v2.20.0"
     },
     {
       "SPDXID": "SPDXRef-Package-Linux-Images-gitleaks-amd64-arm64-b4bd5dc3",
@@ -1589,7 +1589,7 @@
     {
       "SPDXID": "SPDXRef-Package-Linux-Images-NumPy-b40d0b64",
       "name": "NumPy",
-      "versionInfo": "2.5.5",
+      "versionInfo": "2.6.0",
       "downloadLocation": "https://numpy.org/",
       "filesAnalyzed": false,
       "supplier": "NOASSERTION",
@@ -2265,7 +2265,7 @@
     {
       "SPDXID": "SPDXRef-Package-Windows-Image-LiteRT-TensorFlow-Lite-a0c4d270",
       "name": "LiteRT (TensorFlow Lite)",
-      "versionInfo": "v2.5.0",
+      "versionInfo": "v2.5.1",
       "downloadLocation": "https://www.tensorflow.org/lite",
       "filesAnalyzed": false,
       "supplier": "NOASSERTION",
@@ -2369,7 +2369,7 @@
     {
       "SPDXID": "SPDXRef-Package-Windows-Image-llama.cpp-HIP-ggml-hip.dll-built-from-the-pinn-eeb95eb7",
       "name": "llama.cpp HIP (ggml-hip.dll built from the pinned tag's source against TheRock, linking the image's HIP runtime; llama-server.exe and the other tools from the same tag's official Windows CPU zip)",
-      "versionInfo": "13815",
+      "versionInfo": "13852",
       "downloadLocation": "https://github.com/ggml-org/llama.cpp",
       "filesAnalyzed": false,
       "supplier": "NOASSERTION",
@@ -2382,7 +2382,7 @@
     {
       "SPDXID": "SPDXRef-Package-Windows-Image-llama.cpp-official-prebuilt-Windows-Vulkan-rel-968cbee2",
       "name": "llama.cpp (official prebuilt Windows Vulkan release of the same build: ggml-vulkan.dll, llama-server.exe and the other tools)",
-      "versionInfo": "13815",
+      "versionInfo": "13852",
       "downloadLocation": "https://github.com/ggml-org/llama.cpp",
       "filesAnalyzed": false,
       "supplier": "NOASSERTION",

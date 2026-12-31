@@ -4,6 +4,7 @@
 import importlib
 import os
 import platform
+import re
 import tomllib
 from importlib import metadata
 from typing import Any
@@ -181,6 +182,12 @@ def check_base_version(
         )
 
 
+def same_cuda_major(dist_name: str, variant: str) -> bool:
+    """Upstream builds one torchvision per CUDA major and serves it on each cuXYZ index; torchvision refuses another major itself."""
+    want, found = (re.fullmatch(r"cu(\d+)\d", v) for v in (want_variant, variant))
+    return dist_name == "torchvision" and bool(want and found) and want[1] == found[1]
+
+
 def check_variant(dist_name: str, inst: str, torchlike: bool, fails: list[str]) -> None:
     if torchlike and want_variant:
         lv = localseg(inst)
@@ -189,7 +196,7 @@ def check_variant(dist_name: str, inst: str, torchlike: bool, fails: list[str]) 
                 f"  ~~  {dist_name:<16} build variant +{lv or '?'} "
                 "(riscv64 local wheel; not asserted)"
             )
-        elif lv != want_variant:
+        elif lv != want_variant and not same_cuda_major(dist_name, lv):
             fails.append(f"{dist_name} variant +{lv or '?'} != +{want_variant}")
             print(
                 f"  XX  {dist_name:<16} build variant +{lv or '?'} != expected +{want_variant} "

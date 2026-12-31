@@ -54,26 +54,27 @@ _write_over_original() {
 _lock="${_w}/flet-build.requirements.txt"
 cp "${_lock_src}" "${_lock}"
 cp "${_lock_src}" "${_w}/original.txt"
-_env_same="${_w}/same.env"; _mkenv 1.2.0 "${_env_same}"
+_cur="$(sed -n 's/^flet-cli==\([0-9.]*\) .*/\1/p' "${_lock_src}")"
+_env_same="${_w}/same.env"; _mkenv "${_cur}" "${_env_same}"
 _env_new="${_w}/new.env"; _mkenv 1.3.0 "${_env_new}"
 _log="${_w}/uv.log"; : > "${_log}"
 export FAKE_UV_LOG="${_log}" FAKE_UV_VERSION=0.14.0
-sed 's/1\.2\.0/1.3.0/g' "${_lock_src}" > "${_w}/relocked.txt"
+sed "s/${_cur//./\\.}/1.3.0/g" "${_lock_src}" > "${_w}/relocked.txt"
 export FAKE_LOCK="${_w}/relocked.txt"
 
 t_case "a lock that names the pinned flet-cli is current, and --write then calls no uv"
 _out="$(_run "${_env_same}" "${_lock}" "${_fake}" --write 2>&1)"; _rc=$?
 t_assert_eq 0 "${_rc}" "current lock exits 0"
-t_assert_contains "${_out}" "flet lock: current, flet-cli 1.2.0" "the current flet-cli is named"
+t_assert_contains "${_out}" "flet lock: current, flet-cli ${_cur}" "the current flet-cli is named"
 t_assert_eq 0 "$(wc -c < "${_log}")" "no uv ran for a current lock"
 
 t_case "--check names a stale lock and exits 1; --write on a stale lock with the pinned uv re-locks and verifies"
 _out="$(_run "${_env_new}" "${_lock}" "${_fake}" --check 2>&1)"; _rc=$?
 t_assert_eq 1 "${_rc}" "a stale lock makes --check exit 1"
-t_assert_contains "${_out}" "flet lock: STALE, names flet-cli 1.2.0, FLET_BUILD_VERSION is 1.3.0" "the stale lock names both versions"
+t_assert_contains "${_out}" "flet lock: STALE, names flet-cli ${_cur}, FLET_BUILD_VERSION is 1.3.0" "the stale lock names both versions"
 _out="$(_run "${_env_new}" "${_lock}" "${_fake}" --write 2>&1)"; _rc=$?
 t_assert_eq 0 "${_rc}" "the pinned uv re-locks the stale lock"
-t_assert_contains "${_out}" "re-locked flet-cli 1.2.0 -> 1.3.0 with uv 0.14.0, 39 entries" "the write names the versions, the uv and the entry count"
+t_assert_contains "${_out}" "re-locked flet-cli ${_cur} -> 1.3.0 with uv 0.14.0, 38 entries" "the write names the versions, the uv and the entry count"
 t_assert_eq "" "$(cmp -s "${_lock}" "${_w}/relocked.txt" || echo differs)" "the lock is the verified output"
 t_assert_contains "$(cat "${_log}")" "argv: pip compile --generate-hashes --universal --python-version 3.15 --no-header --no-annotate" "uv compiles with the pinned options and Python's minor"
 t_assert_contains "$(cat "${_log}")" "flet-cli==1.3.0" "the input names the new flet-cli"
