@@ -37,10 +37,10 @@ class build:
         note("build", module["name"], module["lowered"], device.name)
         if os.environ.get("BROKEN") == "build": raise RuntimeError("no kernel for Foo")
     def export_library(self, path, fcompile):
-        note("link", fcompile.__name__, os.environ["TVM_HOME"])
+        note("link", fcompile.__name__, fcompile.object_format, os.environ["TVM_HOME"])
         pathlib.Path(path).write_text("wasm")
 PY
-printf 'def create_tvmjs_wasm(output, objects, options=None): pass\n' > "${w}/modules/tvm/contrib/tvmjs.py"
+printf 'def create_tvmjs_wasm(output, objects, options=None): pass\ncreate_tvmjs_wasm.object_format = "bc"\n' > "${w}/modules/tvm/contrib/tvmjs.py"
 touch "${w}"/modules/tvm/{contrib,relax/frontend}/__init__.py
 printf 'from ... import note\ndef from_onnx(model, shape_dict, keep_params_in_input):\n    note("import", shape_dict, keep_params_in_input)\n    return {"name": "onnx"}\n' > "${w}/modules/tvm/relax/frontend/onnx.py"
 cat > "${w}/modules/onnx/__init__.py" <<'PY'
@@ -67,7 +67,7 @@ t_assert_contains "$(cat "${w}/log")" "cpu.wasm (4 bytes), outputs scores, boxes
 t_case "the GPU's kernels are driven from wasm32 as the CPU's are, and the model is lowered for its target"
 t_assert_grep "${CALLS}" '^build onnx True llvm on wasm32-unknown-unknown-wasm$'
 t_assert_grep "${CALLS}" '^build onnx True webgpu on wasm32-unknown-unknown-wasm$'
-t_assert_eq 2 "$(grep -c -e "^link create_tvmjs_wasm ${w}$" "${CALLS}")" "the image's runtime is linked in"
+t_assert_eq 2 "$(grep -c -e "^link create_tvmjs_wasm o ${w}$" "${CALLS}")" "the image's runtime is linked in, and no bitcode goes to Emscripten's older clang"
 
 t_case "the weights go into the module, and only the real input keeps a shape"
 t_assert_grep "${CALLS}" "^import {'x': \\[1, 3, 4, 4\\]} False$"

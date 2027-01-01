@@ -43,7 +43,10 @@ def compiled(module: Any, target: str, out: Path) -> None:
     with device:
         module = relax.get_pipeline()(module)
     executable = relax.build(module, device)
-    executable.export_library(str(out), fcompile=importlib.import_module("tvm.contrib.tvmjs").create_tvmjs_wasm)
+    link = importlib.import_module("tvm.contrib.tvmjs").create_tvmjs_wasm
+    # TVM would hand over bitcode, and Emscripten's clang cannot read that of a newer LLVM.
+    link.object_format = "o"
+    executable.export_library(str(out), fcompile=link)
 
 
 def main(argv: list[str]) -> int:
