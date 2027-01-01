@@ -23,6 +23,13 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+## 2027-01-01 — The image has PyAV and iree-base-core again
+
+- PyAV builds from its PyPI sdist with a pinned checksum, as on Windows: since 19.1 the Git tag lacks the generated
+  Cython sources. A PyAV that does not build now stops the media stage; before, only the final gate saw it, hours later
+  ([docs](docs/linux-cross-builds.md#cross-python-wheels-setuptools-knobs)).
+- The amd64 image ships `iree-base-core`, the pure-Python package IREE's compiler requires since 3.15.
+
 ## 2027-01-01 — A stopped image run goes on, and it clears between its builds
 
 - `family-run.sh --resume DIR` skips what the stopped run uploaded, and uploads a green build without building it again
