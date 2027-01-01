@@ -41,6 +41,12 @@ if ($IsWindows) {
     }
 
     function Test-Whole { param($File) (Get-FileHash -LiteralPath $File.Path).Hash -ceq $File.Hash }
+    function Get-DataRange {
+        # The pieces NTFS makes of a range depend on the free space of the drive, the ranges do not.
+        param($File, [long]$Offset)
+        $handle = [KataFileRegion]::Open($File.Path, 'Open')
+        try { return [KataFileRegion]::AllocatedRanges($handle, $Offset, 16MB).Count / 2 } finally { $handle.Dispose() }
+    }
     function Get-CombEntry { param($File) @(Get-FileRegionPlan -Path $File.Path -RegionBytes 16MB | Where-Object Offset -EQ 32MB)[0].Entries }
     function Invoke-TestRewrite {
         param($File, [scriptblock]$Enough = { $false }, [int]$Minutes = 5)
@@ -51,10 +57,11 @@ if ($IsWindows) {
         It 'rewrites the most scattered region first and leaves no trace' {
             $comb = New-ScatteredFile 'comb.bin'
             Assert-True ((Get-CombEntry $comb) -ge 200) 'the comb must start scattered'
+            Assert-Equal 100 (Get-DataRange $comb 32MB)
             $script:rounds = 0
             Invoke-TestRewrite $comb -Enough { $script:rounds++ -ge 1 }
             Assert-True (Test-Whole $comb) 'every byte is the same'
-            Assert-True ((Get-CombEntry $comb) -lt 20) "the comb still has $(Get-CombEntry $comb) entries"
+            Assert-Equal 1 (Get-DataRange $comb 32MB) 'the comb is one range now'
             Assert-Equal 1 @(Get-ChildItem "$($comb.Path)*").Count
         }
 
@@ -164,7 +171,7 @@ if ($IsWindows) {
             Invoke-TestMove $file
             Assert-True (Test-Whole $file) 'every byte is the same'
             Assert-True ((fsutil.exe file queryFileID $file.Path) -cne $id) 'it must be another file, or its list is the old one'
-            Assert-True ((Get-CombEntry $file) -lt 20) "the comb still has $(Get-CombEntry $file) entries"
+            Assert-Equal 1 (Get-DataRange $file 32MB) 'the comb is one range now'
             Assert-Equal $rights (Get-Acl -LiteralPath $file.Path).Sddl
             Assert-Match 'SparseFile' "$((Get-Item -LiteralPath $file.Path).Attributes)"
             Assert-Equal $false (Save-FileRegion -Path $file.Path -Offset 16MB -Length 16MB) 'the hole takes no room'
@@ -183,6 +190,7 @@ if ($IsWindows) {
                 Assert-Equal 'power cut' (Stop-TestMove $file -Function $cut.Function -Call $cut.Call)
                 Assert-Equal $cut.Done (Get-MovedByte $file)
                 Assert-True (Test-FileMoveOpen -Path $file.Path)
+                Assert-Equal ($cut.Done -lt 64MB) ((Get-DataRange $file $cut.Done) -gt 0) 'what the note does not name is still in the old file'
                 Invoke-TestMove $file
                 Assert-True (Test-Whole $file) 'every byte is the same'
                 Assert-Equal 1 @(Get-ChildItem "$($file.Path)*").Count
@@ -196,6 +204,15 @@ if ($IsWindows) {
             try { $stream.Position = 48MB; $stream.WriteByte(1) } finally { $stream.Dispose() }
             Invoke-TestMove $file
             Assert-True (Test-Whole $file)
+        }
+
+        It 'keeps both files while the old one holds data' {
+            $file = New-ScatteredFile 'undrained.bin'
+            $null = Stop-TestMove $file -Function 'Complete-FileMove' -Call 1
+            $stream = [IO.File]::OpenWrite($file.Path)
+            try { $stream.Position = 48MB; $stream.WriteByte(1) } finally { $stream.Dispose() }
+            Assert-Throws { & (Get-Module WindowsFileRewrite.Common) { param($Path) Complete-FileMove -Path $Path } $file.Path } -MessagePattern 'still holds data'
+            Assert-True ((Test-Path -LiteralPath $file.Path) -and (Test-Path -LiteralPath "$($file.Path).fresh"))
         }
 
         It 'only drops the note when the new file has the name already' {

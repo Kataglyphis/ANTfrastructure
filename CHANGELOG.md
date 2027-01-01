@@ -77,6 +77,12 @@
   compaction that hangs inside Windows (error 809), which affects that one file only.
 - `family-run.sh --split-arches` no longer writes the local stage export. One media export made 350,000 pieces in 35 minutes,
   filled the piece list of the WSL disk and ended a build of ten hours.
+- The `web-lane-tools` step waited nine minutes on amd64 and arm64, where it builds nothing. It asked sccache for statistics
+  without a running server, and in BuildKit a closed local port lets a connection hang for 134 s instead of refusing it.
+- IREE's source came with a second LLVM, nested in torch-mlir, which took most of four minutes per build. Only the top-level
+  submodules come now, eight at a time, as on Windows.
+- ONNX Runtime for Android no longer compiles its own test programs, which no image runs or ships.
+- `-Renew` flushes the old file before it checks that the file is empty, because a write still in the cache has no blocks yet.
 
 ## 2026-12-31 — The dartdoc guide parser moves to markdown-it-py 4.4.0
 

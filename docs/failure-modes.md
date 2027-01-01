@@ -134,6 +134,11 @@ Moved to [Other failures: GPU, toolchain, CI and cache](other-failures.md#doc-li
 
 Moved to [Other failures: GPU, toolchain, CI and cache](other-failures.md#probe-sccache-reports-nocache-despite-recorded-cache-hits-and-misses).
 
+## A BuildKit step is silent for 134 s, or a multiple of it
+
+On this host a connection to a closed local port hangs in a BuildKit RUN until TCP gives up, instead of being refused. Ask
+sccache for statistics only in a step that compiled, and give any other local probe its own short timeout.
+
 ## A compiling RUN fails with `sccache-s3-check| FAIL`
 
 Moved to [Other failures: GPU, toolchain, CI and cache](other-failures.md#a-compiling-run-fails-with-sccache-s3-check-fail).

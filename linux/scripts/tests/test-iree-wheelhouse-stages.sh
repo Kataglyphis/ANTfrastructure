@@ -79,6 +79,7 @@ EOS
 cat > "${TMP}/bin/git" <<'EOS'
 #!/usr/bin/env bash
 [ "${STUB_GIT_FAIL:-0}" = "1" ] && exit 1
+if [ "${1:-}" = "submodule" ]; then printf '%s\n' "$*" > "${0%/*}/../submodule.log"; fi
 if [ "${1:-}" = "clone" ]; then
   dest="${!#}"
   mkdir -p "${dest}/runtime" "${dest}/compiler"
@@ -227,6 +228,9 @@ t_assert_contains "${_cmake_log}" "-DCMAKE_CXX_COMPILER_LAUNCHER=/opt/scripts/co
 t_case "sccache exports survive the helper boundary"
 t_assert_eq "64G" "${SCCACHE_CACHE_SIZE:-}" "SCCACHE_CACHE_SIZE export"
 t_assert_eq "/opt/scripts/core/sccache-launcher.sh" "${_iree_launcher:-}" "_iree_launcher must stay non-local"
+
+t_case "the submodules come side by side, without torch-mlir's second LLVM"
+t_assert_eq "submodule update --init --depth 1 --jobs 8" "$(cat "${TMP}/submodule.log")"
 
 t_case "abi3 setup.py patch is applied to the fetched tree"
 t_assert_contains "$(cat "${TMP}/work/iree/runtime/setup.py")" "False and " "runtime setup.py not patched"

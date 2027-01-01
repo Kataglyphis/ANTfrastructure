@@ -273,7 +273,11 @@ function Test-FileMoveOpen {
 function Test-FileDrained {
     param([string]$Path)
     $file = [KataFileRegion]::Open($Path, 'Open')
-    try { return ([KataFileRegion]::AllocatedRanges($file, 0, [IO.RandomAccess]::GetLength($file)).Count -eq 0) } finally { $file.Dispose() }
+    try {
+        # A write still in the cache has no room on the disk yet, so the file would look empty.
+        [IO.RandomAccess]::FlushToDisk($file)
+        return ([KataFileRegion]::AllocatedRanges($file, 0, [IO.RandomAccess]::GetLength($file)).Count -eq 0)
+    } finally { $file.Dispose() }
 }
 
 function Open-FileMove {

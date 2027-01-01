@@ -335,6 +335,7 @@ for _c in "riscv64|FAKE_BUILD_ARCH=riscv64|native-build-platform: this riscv64 b
   _out="$(WLT_T_ARCH="${_arch}" _produce "${_env:+export ${_env}}")"
   t_assert_eq 2 "$(_count "${_out}" "^reason=${_why}")" "both tools carry the reason the package stage prints"
   t_assert_eq 2 "$(_count "${_out}" '^status=skipped')"
+  t_assert_eq 0 "$(_count "${_out}" 'STATS-DUMPED')" "a skipped arch started no cache server to ask"
   _assert_no_build "${_out}" 0 "a skip compiles nothing"
 done
 

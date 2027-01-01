@@ -38,5 +38,13 @@
   "replace": "",
   "test": "bash linux/scripts/tests/test-android-ort-abis.sh",
   "why": "ONNX Runtime 1.32 builds a 5 MB test library whose name the copy pattern takes too"
+ },
+ {
+  "id": "lib.android-ort-no-test-programs",
+  "target": "linux/scripts/03-media/build/onnxruntime/android/build-android.sh",
+  "find": "    --cmake_extra_defines onnxruntime_BUILD_UNIT_TESTS=OFF \\\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-android-ort-abis.sh",
+  "why": "--skip_tests only skips the run: 1248 of 5725 compiles of the stage were tests nobody ships"
  }
 ]

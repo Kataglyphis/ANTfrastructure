@@ -54,12 +54,12 @@ _iree_setup_compiler_cache() {
 
 # Fetch the pinned IREE tree into src_dir. Returns 1 on clone/submodule failure.
 _iree_fetch_source() {
-    # All submodules: the compiler ships the stablehlo and torch input dialects, not just TOSA/linalg.
+    # Top level only: torch-mlir nests a second LLVM, and IREE builds against its own.
     rm -rf "${src_dir}"
     if ! git clone --branch "${IREE_REF}" --depth 1 https://github.com/iree-org/iree.git "${src_dir}"; then
         warn "IREE clone ${IREE_REF} failed"; return 1
     fi
-    if ! ( cd "${src_dir}" && git submodule update --init --recursive --depth 1 ); then
+    if ! ( cd "${src_dir}" && git submodule update --init --depth 1 --jobs 8 ); then
         warn "IREE submodule init failed"; return 1
     fi
 }

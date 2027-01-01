@@ -57,7 +57,7 @@ ort_copy_built() {
 ort_android_build() {
   local abi="$1" install="$2" build="$3"
   shift 3
-  # --no_telemetry keeps Microsoft's 1DS SDK out; a comment between the `\` lines would cut the arguments off.
+  # --no_telemetry keeps Microsoft's 1DS SDK out, --skip_tests alone still compiles every test; no comment between the `\` lines.
   ./build.sh \
     --no_telemetry \
     --allow_running_as_root \
@@ -71,6 +71,7 @@ ort_android_build() {
     --config Release \
     --parallel "$PARALLEL_JOBS" \
     --skip_tests \
+    --cmake_extra_defines onnxruntime_BUILD_UNIT_TESTS=OFF \
     --use_nnapi \
     --use_xnnpack \
     --update \

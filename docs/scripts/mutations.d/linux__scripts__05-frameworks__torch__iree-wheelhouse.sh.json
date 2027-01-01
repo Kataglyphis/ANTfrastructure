@@ -238,5 +238,13 @@
   "replace": "    if cmake --build \"${target_build}\" -- -j\"${MAX_JOBS}\"",
   "test": "bash linux/scripts/tests/test-iree-wheelhouse-stages.sh",
   "why": "the target build is the long one, and torch's job count holds it back"
+ },
+ {
+  "id": "wheels.iree-top-level-submodules",
+  "target": "linux/scripts/05-frameworks/torch/iree-wheelhouse.sh",
+  "find": "git submodule update --init --depth 1 --jobs 8 )",
+  "replace": "git submodule update --init --recursive --depth 1 )",
+  "test": "bash linux/scripts/tests/test-iree-wheelhouse-stages.sh",
+  "why": "torch-mlir nests a second LLVM, and its download took most of four minutes in every build"
  }
 ]

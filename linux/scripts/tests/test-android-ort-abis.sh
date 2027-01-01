@@ -15,6 +15,7 @@ mkdir -p "${_WORK}/src/include"
 printf 'header' > "${_WORK}/src/include/onnxruntime_c_api.h"
 cat > "${_WORK}/src/build.sh" <<'EOF'
 #!/bin/bash
+printf '%s\n' "$*" >> ../build-calls
 while [ $# -gt 0 ]; do
   case "$1" in --android_abi) abi="$2" ;; --build_dir) dir="$2" ;; --build_java) java=1 ;; esac
   shift
@@ -38,6 +39,7 @@ for _root in "${_R}" "${_R}/x86_64"; do t_assert_ok test -s "${_root}/include/on
 t_assert_eq "arm64-v8a" "$(cat "${_R}/java/onnxruntime-release.aar")" "the Java archive is the device's"
 t_assert_fails test -e "${_R}/x86_64/java"
 t_assert_eq "" "$(find "${_R}" -name "*_test_*")" "ONNX Runtime's own test library stays out"
+t_assert_eq 2 "$(grep -c -e '--cmake_extra_defines onnxruntime_BUILD_UNIT_TESTS=OFF --' "${_WORK}/build-calls")" "neither ABI compiles the tests nobody ships"
 
 t_case "an x86_64 image has one root, and no second build"
 t_assert_contains "$(_build x86_64 "${_WORK}/x86")" "RC=0"

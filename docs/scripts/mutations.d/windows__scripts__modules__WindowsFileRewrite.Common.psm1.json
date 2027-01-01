@@ -85,7 +85,7 @@
   "find": "    Write-RegionNote -File \"$Path.fresh.json\" -Note @{ Size = $Size; Done = $Offset + $Length }\n    [KataFileRegion]::Release($Old, $Offset, $Length)",
   "replace": "    [KataFileRegion]::Release($Old, $Offset, $Length)\n    Write-RegionNote -File \"$Path.fresh.json\" -Note @{ Size = $Size; Done = $Offset + $Length }",
   "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Shared.FileRewrite.Tests.ps1 -ResultFile logs/code-quality/file-rewrite-mutation.json",
-  "why": "after a crash between the two, the next run would copy the freed region as zeros"
+  "why": "after a crash between the two, the note would hide that only the new file holds the region"
  },
  {
   "id": "host.file-move-stray-refused",
