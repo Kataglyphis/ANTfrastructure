@@ -24,8 +24,10 @@ derive_package_name() { printf 'pkg'; }
 uv_venv_create() { echo "interpreter $2" >> "${REC}"; _LEG="$2"; }
 uv_venv_ensure() { echo "interpreter $2" >> "${REC}"; printf -v "$4" 1; }
 uv_run() {
+  if [ "$1" = python ]; then [ -n "${FIXTURE_XDIST:-}" ]; return; fi
   echo "run $*" >> "${REC}"; echo "coverage_file ${COVERAGE_FILE:-}" >> "${REC}"
   if [ "$1" = pytest ]; then
+    echo "pytest-cc ${CC:-}" >> "${REC}"
     local arg junit="" coverage=""
     for arg in "$@"; do
       case "$arg" in
@@ -54,10 +56,11 @@ uv_run() {
   fi
   ! { [ "$1" = pytest ] && [ -n "${FAIL_TEST_LEG:-}" ] && [ "${FAIL_TEST_LEG}" = "${_LEG:-}" ]; }
 }
-uv_sync_project() { echo "sync ${_LEG:-} extras=${UV_SYNC_EXTRAS:-}" >> "${REC}"; [ -z "${FAIL_SYNC_LEG:-}" ] || [ "${FAIL_SYNC_LEG}" != "${_LEG:-}" ]; }
+uv_sync_project() { echo "sync ${_LEG:-} extras=${UV_SYNC_EXTRAS:-}" >> "${REC}"; echo "sync-cc ${_LEG:-} ${CC:-}" >> "${REC}"; [ -z "${FAIL_SYNC_LEG:-}" ] || [ "${FAIL_SYNC_LEG}" != "${_LEG:-}" ]; }
 uv_cache_seed_restore() { echo "seed restore" >> "${REC}"; }
 CI_COMMON
 python_ci_venv_noops
+python_ci_cache_fixture || exit 1
 
 # _driver <ci_tests|ci_build_docs> [positionals...]: a caller that sets no version knob, as the reusable lane.
 _driver() {
@@ -75,6 +78,27 @@ t_case "ci_tests.sh with no version runs one leg, on the image interpreter the c
 t_assert_ok _driver ci_tests
 t_assert_eq "${IMAGE_PY}" "$(_legs)" "no other stable leg: an older venv cannot take the chain's wheels for the pinned tag"
 t_assert_fails test -e "${WS}/docs/test_results"
+
+t_case "a caller that opts in compiles each leg's sync through the cache, and the tests see the plain compiler"
+PYTHON_BUILD_COMPILER_CACHE=on CC="${FIXTURE_CC}" CXX="${FIXTURE_CXX}" FREE_THREADED_SYNC_EXTRAS=test \
+  t_assert_ok _driver ci_tests pkg "pinned pinnedt"
+t_assert_contains "$(cat "${REC}")" "sync-cc ${IMAGE_PY} ${FAKE_CACHE_LAUNCHER} ${FIXTURE_CC}"
+t_assert_contains "$(cat "${REC}")" "sync-cc ${IMAGE_PY}t ${FAKE_CACHE_LAUNCHER} ${FIXTURE_CC}"
+t_assert_contains "$(cat "${REC}")" "sync ${IMAGE_PY}t extras=test" "the leg's own extras reach the cached sync"
+t_assert_contains "$(cat "${REC}")" "pytest-cc ${FIXTURE_CC}"
+CC=plain t_assert_ok _driver ci_tests
+t_assert_contains "$(cat "${REC}")" "sync-cc ${IMAGE_PY} plain" "without the opt-in nothing changes"
+
+t_case "a project with pytest-xdist tests on several workers, any other on one"
+printf '#!/usr/bin/env bash\necho "${FIXTURE_CPUS:-4}"\n' > "${_work}/bin/nproc"; chmod +x "${_work}/bin/nproc"
+t_assert_ok _driver ci_tests
+t_assert_fails grep -q -- '--dist' "${REC}"
+FIXTURE_XDIST=1 t_assert_ok _driver ci_tests
+t_assert_contains "$(cat "${REC}")" "-n 4 --dist worksteal"
+FIXTURE_XDIST=1 FIXTURE_CPUS=32 t_assert_ok _driver ci_tests
+t_assert_contains "$(cat "${REC}")" "-n 8 --dist worksteal"
+FIXTURE_XDIST=1 PYTEST_WORKERS=2 t_assert_ok _driver ci_tests
+t_assert_contains "$(cat "${REC}")" "-n 2 --dist worksteal"
 
 t_case "a green pytest without reports cannot certify a stable test leg"
 OMIT_TEST_REPORTS=1 t_assert_fails _driver ci_tests

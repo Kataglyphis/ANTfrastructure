@@ -3,7 +3,13 @@
 set -uo pipefail
 
 job="${1:-}"
-case "${job}" in preflight | pr-mutations) ;; *) echo "usage: ci-proof-receipt.sh preflight|pr-mutations" >&2; exit 2 ;; esac
+case "${job}:${2:-}" in
+  preflight: | pr-mutations:) ;;
+  lane:*.yml | lane:*.yaml) job="${2##*/}" ;;
+  *) echo "usage: ci-proof-receipt.sh preflight | pr-mutations | lane <workflow file>" >&2; exit 2 ;;
+esac
+lane="${2:+${job}}"
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 work="$(mktemp -d)" || exit 2
 trap 'rm -rf "${work}"' EXIT
 
@@ -78,16 +84,23 @@ _mutation_scope() {
 
 _identity
 _tree_scope
-scope_args=()
-[ "${job}" != pr-mutations ] || mapfile -t scope_args < <(_mutation_scope)
 tree="$(git rev-parse 'HEAD^{tree}')"
 _fetch_receipts "${tree}" || _refuse "no receipt for tree ${tree:0:12} under refs/proofs"
 _signers || _refuse "${OWNER} has no SSH signing key on GitHub"
-# The verifier as the base branch has it, so a pull request cannot loosen its own check.
-git show 'HEAD^1:linux/scripts/proof_receipt.py' > "${work}/proof_receipt.py" 2>/dev/null \
-  || _refuse "the base branch has no proof_receipt.py"
-ids="$(python3 "${work}/proof_receipt.py" verify --tree "${tree}" --job "${job}" \
-  --base-tree "$(git rev-parse 'HEAD^1^{tree}')" "${scope_args[@]}" --receipts "${work}/r" \
+if [ -n "${lane}" ]; then
+  # An app's tree holds no verifier, so the hub's own beside this script judges it.
+  verifier="${SCRIPT_DIR}/proof_receipt.py" skipped="the jobs of ${lane} behind this gate"
+  image="$(bash "${SCRIPT_DIR}/ci-image-ref.sh")" || _refuse "the image reference could not be read"
+  docker manifest inspect "${image}" > "${work}/images" 2>/dev/null || _refuse "the registry did not name the digests of ${image}"
+  claim=(verify-lane --lane "${lane}" --images "${work}/images")
+else
+  # The verifier as the base branch has it, so a pull request cannot loosen its own check.
+  verifier="${work}/proof_receipt.py" skipped="the ${job} steps"
+  git show 'HEAD^1:linux/scripts/proof_receipt.py' > "${verifier}" 2>/dev/null || _refuse "the base branch has no proof_receipt.py"
+  claim=(verify --job "${job}" --base-tree "$(git rev-parse 'HEAD^1^{tree}')")
+  [ "${job}" != pr-mutations ] || mapfile -t -O "${#claim[@]}" claim < <(_mutation_scope)
+fi
+ids="$(python3 "${verifier}" "${claim[@]}" --tree "${tree}" --receipts "${work}/r" \
   --signers "${work}/signers" --principal "${OWNER}" 2>"${work}/why")" \
   || _refuse "$(tr '\n' ' ' < "${work}/why")"
-_verdict true "Proved locally by receipt ${ids} on tree ${tree:0:12}; the ${job} steps are skipped."
+_verdict true "Proved locally by receipt ${ids} on tree ${tree:0:12}; ${skipped} are skipped."

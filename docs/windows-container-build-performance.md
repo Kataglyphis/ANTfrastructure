@@ -457,9 +457,9 @@ full jlumbroso cleanup before a pull whose unpack is serial and disk-bound,
 although the runner starts with 91 GB (x64) or 112 GB (arm64) free against an image
 that needs about 49 GB. Since 2026-10-13 it logs in, starts the pull in the
 background, runs the cleanup and the checkout beside it and waits for the pull last
-(`pull-first`), and the cleanup runs the full set (`free-disk-space` defaults to `'true'`; `fast` keeps only its quick part: .NET, Haskell, swap). The cleanup now runs before the free-disk check and the pull, so the
-pull overlaps only the checkout (the action's README has the trade-off; CHANGELOG.md has the change).
-The table is measured under the overlapped order. Run 38425248553:
+(`pull-first`), and the cleanup runs the full set (`free-disk-space` defaults to `'true'`; `fast` keeps only its quick part: .NET, Haskell, swap). The pull runs beside
+the cleanup where `early-pull.sh` finds enough disk. The full cleanup frees 31 GiB, and x64 took 332 s that way
+against 411 s (median of three runners each). Run 38425248553:
 
 | Runner | old order, full cleanup | pull first, full | pull first, fast |
 |---|---|---|---|

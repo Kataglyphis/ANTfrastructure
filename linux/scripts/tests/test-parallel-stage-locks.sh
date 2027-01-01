@@ -10,11 +10,13 @@ DF="${TESTS_DIR}/../../Dockerfile.android"
 # _shared_locks <Dockerfile> -> each locked cache id that two stages hold of which neither builds on the other.
 _shared_locks() {
   "${PY}" - "$1" <<'PYEOF'
-import re, sys
+import re
+import sys
 from itertools import combinations
+from pathlib import Path
 
 parent, held = {}, {}
-for block in re.split(r"(?m)^(?=FROM )", open(sys.argv[1], encoding="utf-8").read())[1:]:
+for block in re.split(r"(?m)^(?=FROM )", Path(sys.argv[1]).read_text(encoding="utf-8"))[1:]:
     base, name = re.match(r"FROM (?:--\S+ )?(\S+)(?: AS (\S+))?", block).groups()
     name = name or base
     parent[name] = base
@@ -22,7 +24,7 @@ for block in re.split(r"(?m)^(?=FROM )", open(sys.argv[1], encoding="utf-8").rea
     for mount in re.findall(r"--mount=(type=cache\S*)", block):
         option = dict(part.split("=", 1) for part in mount.split(",") if "=" in part)
         if option.get("sharing") == "locked":
-            key = re.sub(r"\$\{(\w+)\}", lambda found: args.get(found[1], found[0]), option.get("id", option["target"]))
+            key = re.sub(r"\$\{(\w+)\}", lambda found, args=args: args.get(found[1], found[0]), option.get("id", option["target"]))
             held.setdefault(key, []).append(name)
 
 

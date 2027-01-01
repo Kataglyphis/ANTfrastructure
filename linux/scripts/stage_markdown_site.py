@@ -25,6 +25,9 @@ import subprocess
 import sys
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "docs" / "scripts"))
+import changelog_entries
+
 # Not pages: the hub's checkout, other submodules' mirrors, CI and editor config.
 SKIP_PREFIXES = ("third_party/", ".github/", ".vscode/", "antfrastructure-tools/")
 # The sidebar's last group, in this order, under names a reader knows.
@@ -57,6 +60,12 @@ GITHUB_REPO = re.compile(r"github\.com[:/]([^/]+/[^/]+?)(?:\.git)?/?$")
 API_PAGE = "api/index.md"
 FENCE = re.compile(r"^\s{0,3}(`{3,}|~{3,})")
 SCHEME = re.compile(r"^[a-zA-Z][a-zA-Z0-9+.-]*:")
+
+
+def page_text(root: Path, page: str) -> str:
+    """A page as the site shows it: the changelog with the entries that still wait in changelog.d/."""
+    text = (root / page).read_text(encoding="utf-8")
+    return changelog_entries.joined(root, text) if page == "CHANGELOG.md" else text
 
 
 def tracked(root: Path) -> list[str]:
@@ -421,7 +430,9 @@ class StartPage:
         for line in section.splitlines():
             cells = [c.strip() for c in line.strip().strip("|").split("|")]
             if line.startswith("|") and len(cells) == 2:
-                found += [(cells[0], m.group(1), m.group(2)) for m in LINK.finditer(cells[1])]
+                # A topic may link a page too, and the card shows it as it is written here.
+                topic = rewrite(cells[0], "README.md", self.linker)
+                found += [(topic, m.group(1), m.group(2)) for m in LINK.finditer(cells[1])]
         return found
 
     def cards(self, section: str) -> str:
@@ -576,7 +587,7 @@ def stage(
         shutil.rmtree(dest)
     dest.mkdir(parents=True)
     for page in pages:
-        text = (root / page).read_text(encoding="utf-8")
+        text = page_text(root, page)
         if page == "README.md":
             text = start.render(text, repo.rsplit("/", 1)[-1])
             text = text.rstrip("\n") + "\n" + toctrees(root, pages[1:], start)
@@ -638,7 +649,7 @@ def stage_beside(
     for page in (p for p in pages if p in TAIL):
         if base + page in files:
             raise SystemExit(f"stage_markdown_site: {base}{page} is tracked; the root's {page} goes there")
-        text = rewrite((root / page).read_text(encoding="utf-8"), page, linker)
+        text = rewrite(page_text(root, page), page, linker)
         (source / page).write_text(text, encoding="utf-8")
     for image in sorted(linker.images | linker.raw_images):
         out = source / BESIDE_IMAGES / image

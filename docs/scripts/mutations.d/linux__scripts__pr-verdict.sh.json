@@ -50,10 +50,18 @@
  {
   "id": "linux-lane.pr-verdict-risky-needs-preflight",
   "target": "linux/scripts/pr-verdict.sh",
-  "find": "'.preflight.result == \"success\" and .[\"pr-mutations\"]",
-  "replace": "'.[\"pr-mutations\"]",
+  "find": "'.preflight.result == \"success\" and .[\"script-tests\"]",
+  "replace": "'.[\"script-tests\"]",
   "test": "bash linux/scripts/tests/test-pr-verdict.sh",
   "why": "a preflight dropped from needs has no entry to be red, so a risky pull request passes without it"
+ },
+ {
+  "id": "linux-lane.pr-verdict-risky-needs-script-tests",
+  "target": "linux/scripts/pr-verdict.sh",
+  "find": ".preflight.result == \"success\" and .[\"script-tests\"].result == \"success\" and",
+  "replace": ".preflight.result == \"success\" and",
+  "test": "bash linux/scripts/tests/test-pr-verdict.sh",
+  "why": "the suites left preflight, so a risky pull request without their jobs would pass on the gates alone"
  },
  {
   "id": "linux-lane.pr-verdict-unknown-scope-risky",

@@ -11,7 +11,8 @@ trap 'rm -rf "${_work}"' EXIT
 _hub() {
   local d; d="$(mktemp -d "${_work}/hub.XXXXXX")"
   mkdir -p "${d}/docs/scripts" "${d}/linux/scripts" "${d}/.github"
-  cp "${REPO_ROOT}/docs/scripts/consumer_doc_links.py" "${REPO_ROOT}/docs/scripts/verify_doc_links.py" "${d}/docs/scripts/"
+  cp "${REPO_ROOT}/docs/scripts/consumer_doc_links.py" "${REPO_ROOT}/docs/scripts/verify_doc_links.py" \
+    "${REPO_ROOT}/docs/scripts/changelog_entries.py" "${d}/docs/scripts/"
   cp "${REPO_ROOT}/linux/scripts/quality_allow.py" "${REPO_ROOT}/linux/scripts/gate_scope.py" "${d}/linux/scripts/"
   printf '# Guide\n\n## Sizing the VM\n\ntext\n' > "${d}/${D}guide.md"
   printf '# Index\n\n- [guide](guide.md)\n' > "${d}/docs/INDEX.md"

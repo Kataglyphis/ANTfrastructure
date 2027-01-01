@@ -57,13 +57,13 @@ class FakeGitHub:
         self.created_notes = ""
 
     def exist(self) -> None:
-        """Make the fake host hold an exact copy of the prepared release."""
+        """Make the fake host hold an exact copy of the prepared release, in the fields of GitHub's REST API: a title is `name` there."""
         tag = self.prepared.item.tag
         self.release = {
             "id": 7,
             "tag_name": tag,
             "draft": False,
-            "title": tag,
+            "name": tag,
             "body": self.prepared.notes,
         }
         self.remote_files = {path.name: path.read_bytes() for path in self.prepared.files}
@@ -138,7 +138,7 @@ class FakeGitHub:
         self.created_notes = notes.read_text(encoding="utf-8")
         self.remote_files = {Path(name).name: Path(name).read_bytes() for name in files}
         tag = self.prepared.item.tag
-        self.release = {"id": 7, "tag_name": tag, "draft": False, "title": tag, "body": self.created_notes}
+        self.release = {"id": 7, "tag_name": tag, "draft": False, "name": tag, "body": self.created_notes}
         self.release_pages = None
         self.asset_pages = None
         if self.after_create is not None:
@@ -241,7 +241,7 @@ class GitHubTest(FixtureTest):
                 if mode == "draft":
                     fake.release["draft"] = True
                 elif mode == "title":
-                    fake.release["title"] = "other"
+                    fake.release["name"] = "other"
                 elif mode == "revision":
                     fake.tag_revision = "c" * 40
                 elif mode == "id":

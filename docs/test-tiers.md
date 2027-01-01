@@ -22,18 +22,29 @@ RUN_TESTS_RANGE=origin/develop...HEAD RUN_TESTS_TIER=unit bash linux/scripts/tes
 changed paths that picked the suites, or why it picked every suite. `--range` repeats, and the
 selection is the union. `--stdin` reads changed paths instead of a range.
 
-`run-tests.sh` takes two knobs:
+`run-tests.sh` takes three knobs:
 
 | Knob | Effect |
 |---|---|
 | `RUN_TESTS_RANGE` | Space-separated git ranges. Only the suites the selector prints run. |
 | `RUN_TESTS_TIER` | `unit`, `integration` or `all` (the default). Any other value exits 2. |
+| `RUN_TESTS_SHARD` | `K/N`: one of N [shares](#shares-for-parallel-jobs) of the selection. Any other form exits 2. |
 
 The runner strips a trailing CR from each selected name: Windows python writes CRLF into the pipe,
 and an unstripped CR matches no suite basename — every line but the last (command substitution
 strips the final CR with the newline), so a CRLF selection silently ran one arbitrary suite.
 
-Neither knob is set by default, so `make preflight` still runs every suite.
+No knob is set by default, so `make preflight` still runs every suite.
+
+## Shares for parallel jobs
+
+The suites take most of a preflight on a four-core runner. The `script-tests` jobs of `linux-x64.yml`
+therefore run them beside the `preflight` job, which runs every other gate. `RUN_TESTS_SHARD=K/N` takes
+every Nth selected suite in name order, starting with the Kth, K from 0. The N shares hold each selected
+suite exactly once.
+
+A pull request can select fewer suites than there are shares. A share left empty says so and passes. A
+selection that matches no suite at all still fails, in every share.
 
 ## A consumer's script suites
 
@@ -162,7 +173,7 @@ DevTools waits time out, so they run apart from the unit suites.
 | The pre-push hook | Those the push can break, over the ranges the mutation gate grades | None |
 | A pull request `pr_risk.py` calls safe (T1) | Those the pull request can break, over `origin/<base>...HEAD` | None |
 | A risky pull request, or one `pr_risk.py` cannot read | Every suite | Every suite |
-| The nightly run on `develop`, and a dispatch | Every suite, in `preflight` | Every suite, in the `integration` job |
+| The nightly run on `develop`, and a dispatch | Every suite, in `script-tests` | Every suite, in the `integration` job |
 | `make preflight` | Every suite | Every suite |
 
 [`preflight-ci.sh`](../linux/scripts/preflight-ci.sh) makes the choice in CI; only an exit

@@ -90,3 +90,10 @@ Run `bash third_party/ANTfrastructure/linux/scripts/build-markdown-site.sh` at t
 in the CI image, then open `.docs-markdown/html/index.html`. Keep `.docs-markdown/` in `.gitignore`.
 With the API reference: `DOCS_BUILDER=markdown DOCS_API=dartdoc bash
 third_party/ANTfrastructure/linux/scripts/docs-site.sh build`.
+
+## A pull request's Markdown site
+
+A pull request with `builder: markdown` and no `api` builds on the runner itself. Python, Sphinx and
+the theme come from `versions.env` and `docs/uv.lock`; the sidebars are clicked in the runner's Chrome.
+Pulling the image took 471 s in one OxidANT run, the build 20 s. A pull request publishes nothing: every
+published site is still built in the image.

@@ -68,7 +68,7 @@ A consumer's `AGENTS.md` links here.
 - Keep `AGENTS.md` to rules and commands: at most 3000 words in the hub and 1500 in a consumer. A
   page holds at most 3000 words. A README follows
   [the README rule](docs/repository-family.md#the-readme-rule). Dates, decision ids, run ids and
-  hashes go only in `CHANGELOG.md`, `BACKLOG.md` and [`decisions.md`](docs/decisions.md).
+  hashes go only in [`changelog.d/`](docs/changelog-entries.md), `BACKLOG.md` and [`decisions.md`](docs/decisions.md).
 
 ### Comments: one line, only the why
 

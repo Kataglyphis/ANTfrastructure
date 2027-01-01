@@ -10,7 +10,7 @@ All repositories share one limit of parallel jobs. So a job that proves nothing 
 ## Bundle small changes
 
 - Put small changes of one repository into one pull request.
-- Test on your machine first, then push once. Push again only to fix a failure or when the change is ready.
+- Test on your machine first, then push once. A [lane receipt](lane-receipts.md) then lets GitHub skip the build. Push again only to fix a failure or when the change is ready.
 - When a bundle holds a whole smaller pull request, cancel the waiting runs of the smaller one.
 
 ## Skip a build that the pull request proved
@@ -24,6 +24,7 @@ A merge into an unmoved `develop` holds exactly the files that the pull request 
 - the newest run of the same workflow file for that commit was green; cancelled runs do not count
 
 In every other case, and when GitHub does not answer, `run` is `true`. The nightly run and a release always build.
+On a pull request the gate looks for a [lane receipt](lane-receipts.md#what-github-accepts) instead.
 
 ```yaml
 green-tree:

@@ -24,9 +24,17 @@
   "why": "the documentation table is the start page's cards; as a table the site opens on a wall of rows"
  },
  {
+  "id": "docs-site.markdown-topic-links",
+  "target": "linux/scripts/stage_markdown_site.py",
+  "find": "                topic = rewrite(cells[0], \"README.md\", self.linker)\n",
+  "replace": "                topic = cells[0]\n",
+  "test": "python3 linux/scripts/tests/stage_markdown_site_tests.py",
+  "why": "a link in the table's first column keeps its repository path and leads nowhere on the built site"
+ },
+ {
   "id": "docs-site.markdown-no-self-link",
   "target": "linux/scripts/stage_markdown_site.py",
-  "find": "            head = re.sub(rf\"(?m)^{home}\\s*$\\n?|{home} · | · {home}\", \"\", head)\n",
+  "find": "            head = re.sub(rf\"(?m)^{home}\\s*$\\n?|{home} \u00b7 | \u00b7 {home}\", \"\", head)\n",
   "replace": "",
   "test": "python3 linux/scripts/tests/stage_markdown_site_tests.py",
   "why": "the README's link to the docs site would reload the page the reader is on"
@@ -166,5 +174,13 @@
   "replace": "    if False:",
   "test": "python3 linux/scripts/tests/stage_markdown_site_tests.py",
   "why": "the API reference is copied over api/, so a page there would vanish from the site"
+ },
+ {
+  "id": "lib.stage-site-waiting-entries",
+  "target": "linux/scripts/stage_markdown_site.py",
+  "find": " if page == \"CHANGELOG.md\" else text",
+  "replace": " if page == \"NEWS.md\" else text",
+  "test": "python3 linux/scripts/tests/stage_markdown_site_tests.py",
+  "why": "the site's changelog would miss every change since the last release"
  }
 ]

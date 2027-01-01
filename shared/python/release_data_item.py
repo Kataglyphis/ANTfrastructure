@@ -183,15 +183,17 @@ def checked_head(root: Path, revision: str) -> None:
 
 def _model_variant(spec: dict[str, Any], version: int) -> str:
     if "version" in spec:
-        raise ReleaseError("model.json uses no version field; GenAI models use release")
+        raise ReleaseError("model.json uses no version field; a language or embedding model uses release")
     kind = spec.get("kind", "detection")
-    if kind not in ("detection", "text-generation"):
+    if kind not in ("detection", "text-generation", "text-embedding"):
         raise ReleaseError(f"unsupported model kind: {kind!r}")
     if "release" in spec and _integer(spec["release"], "release") != version:
         raise ReleaseError("model release does not equal the tag version")
+    if kind != "detection" and "release" not in spec:
+        raise ReleaseError(f"a {kind} model needs an integer release equal to the tag version")
+    if kind == "text-embedding":
+        return "embedding"
     if kind == "text-generation":
-        if "release" not in spec:
-            raise ReleaseError("a GenAI model needs an integer release equal to the tag version")
         package = spec.get("package")
         if not isinstance(package, dict):
             raise ReleaseError("a GenAI model needs package metadata")
@@ -261,7 +263,7 @@ def expected_names(item: Item) -> list[str]:
         )
         if item.variant == "detector":
             names.append(spec["upstream"]["checkpoint"]["file"])
-        else:
+        elif item.variant == "genai":
             package = spec["package"]["name"]
             release = spec["release"]
             names.extend(
@@ -621,7 +623,7 @@ def verify_release(repo: str, prepared: Prepared, release: dict[str, Any]) -> No
     item = prepared.item
     if release.get("tag_name") != item.tag or release.get("draft") is not False:
         raise ReleaseError("existing release must have the exact tag and be non-draft")
-    if release.get("title") != item.tag:
+    if release.get("name") != item.tag:
         raise ReleaseError("existing release title does not equal its tag")
     release_id = release.get("id")
     if type(release_id) is not int or release_id <= 0:

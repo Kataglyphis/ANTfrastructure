@@ -345,25 +345,19 @@ still pull public images), `fetch-depth`, `submodules`, `checkout`,
 `free-disk-space` (`true`, `fast` or `false`), `fast-floor-gb`, `min-free-gb`, `pull-first`, `pull-attempts`,
 `pull-timeout-seconds`, `max-concurrent-downloads` (empty by default: docker keeps its 3
 parallel layer downloads; a number is merged into `daemon.json` and the daemon restarted before
-the pull, a measurement since 2026-10-17). Outputs: `image`, `pull-seconds`, `cleanup-seconds`.
+the pull, for measurements). Outputs: `image`, `pull-seconds`, `cleanup-seconds`.
 
-The order is cleanup, then the free-disk check (`min-free-gb`,
-default 110), then the pull. `pull-first` (default `'true'`) logs in and starts
-the pull in the background after that check, and waits for it after the
-checkout, so the checkout overlaps the unpack. The cleanup does not overlap it:
-the check needs the space the cleanup frees, and `docker-images` (`docker image
-prune --all`) would run beside a pull in progress. So a job starts later by the
-cleanup's own time: 2-3 min for the full set on x64 under the old order.
-`pull-first: 'false'` runs the steps one after another.
+`pull-first` (default `'true'`) pulls in the background and waits after the checkout. The pull
+starts beside the cleanup when `early-pull.sh` finds that the free disk plus what the cleanup
+frees reaches `min-free-gb` (default 110) and that the image fits already. The runner's own images
+are pruned before that. Otherwise the order is cleanup, free-disk check, pull, so a small runner is
+still refused. `pull-first: 'false'` runs the steps one after another.
 `free-disk-space` defaults to `'true'`, the full set, so every lane has the room its build trees need. `fast` is the quick part of the cleanup (.NET, Haskell, swap); a `fast` caller with less than `fast-floor-gb` (default 100) free before the cleanup gets the full set.
 The first x86-64-v3 amd64 `:latest` measured 12.5 GB compressed and 38.4 GB unpacked.
 The last step prints `df -BG /`, the free disk after the pull, and never fails the job.
-Together they took the x64 prologue from 444 to 311 s and the arm64 one from 323
-to 229 s, measured beside the Windows prologue in the page
-`prepare-windows-container-host` links above. Those runs used the older order, with
-the pull overlapping the cleanup; the current order is not measured yet.
+The times are beside the Windows prologue in the page `prepare-windows-container-host` links above.
 
-Written for **fan-out**: a pipeline that splits its builds across parallel
+Written for fan-out: a pipeline that splits its builds across parallel
 jobs pays this prologue once per job, so the four steps stop being
 boilerplate in one place and become boilerplate in ten - and drift between
 those copies (a different retry count, a missing submodule flag) produces

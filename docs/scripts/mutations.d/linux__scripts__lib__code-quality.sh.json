@@ -321,10 +321,26 @@
  {
   "id": "lib.iwyu-skips-module-units",
   "target": "linux/scripts/lib/code-quality.sh",
-  "find": "(module|import)[[:space:]]+[[:alnum:]_<\"]' \"${file}\" ||",
-  "replace": "(module)[[:space:]]+[[:alnum:]_<\"]' \"${file}\" ||",
+  "find": "(module|import)[[:space:]]+[[:alnum:]_<\"]/ {",
+  "replace": "(module)[[:space:]]+[[:alnum:]_<\"]/ {",
   "test": "bash linux/scripts/tests/test-code-quality-iwyu.sh",
   "why": "a unit that imports a module would reach IWYU, whose older clang cannot load the build's module files"
+ },
+ {
+  "id": "lib.iwyu-skips-a-unit-behind-a-header",
+  "target": "linux/scripts/lib/code-quality.sh",
+  "find": "{ mark(includer[i]); grew = 1 }",
+  "replace": "{ mark(includer[i]) }",
+  "test": "bash linux/scripts/tests/test-code-quality-iwyu.sh",
+  "why": "a unit two headers away from an import would reach IWYU, which cannot read it and turns the static lane red"
+ },
+ {
+  "id": "lib.iwyu-knows-a-header-by-its-path",
+  "target": "linux/scripts/lib/code-quality.sh",
+  "find": "      included[count] = \"/\" part[2]",
+  "replace": "      sub(/.*\\//, \"\", part[2]); included[count] = \"/\" part[2]",
+  "test": "bash linux/scripts/tests/test-code-quality-iwyu.sh",
+  "why": "a unit would drop out of the report because some other header of the same name imports a module"
  },
  {
   "id": "lib.iwyu-suggestions-stay-a-report",

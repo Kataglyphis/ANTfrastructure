@@ -491,7 +491,7 @@ EOF
   app_packaging_stage_deb_metadata "$deb_root" "$package_name" "$version" "$app_id" "${APP_PACKAGING_MAINTAINER:-Unknown <dev@localhost>}" || return $?
 
   chmod 0755 "$deb_root/DEBIAN"
-  if ! dpkg-deb --root-owner-group -Zgzip --build "$deb_root" "${out_dir}/${output_name}"; then
+  if ! dpkg-deb --root-owner-group -Zgzip -z6 --build "$deb_root" "${out_dir}/${output_name}"; then
     echo "Error: dpkg-deb failed for ${out_dir}/${output_name}" >&2
     return 1
   fi

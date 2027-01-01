@@ -1424,9 +1424,9 @@ bash third_party/ANTfrastructure/linux/scripts/run-in-ci-image.sh . -- bash scri
 
 `<repo-root> [--engine docker|nerdctl] [--image REF] [--platform ...] [--workdir ...]
 [--mount-hub-scripts] [--name N] [--user U[:G]] [--keep] [--volume NAME:/PATH]... [--env NAME=VALUE]...
-[--privileged] [--secret-file FILE | --no-s3-level] [--no-sccache-volume] [--memory SIZE] [--cpus N] -- <command...>`.
+[--privileged] [--secret-file FILE | --no-s3-level] [--no-sccache-volume] [--fresh-copy] [--memory SIZE] [--cpus N] -- <command...>`.
 
-It replaces the hand-typed `docker run` that had drifted across consumer READMEs. The image comes
+It replaces the `docker run` that had drifted across consumer READMEs. The image comes
 from `ci-image-ref.sh`. The checkout is mounted at `/workspace`. The engine is `nerdctl` when present, else `docker`; under nerdctl the run adds
 `--security-opt apparmor=unconfined`. `--image REF` replays an explicit image; record proof with a digest.
 

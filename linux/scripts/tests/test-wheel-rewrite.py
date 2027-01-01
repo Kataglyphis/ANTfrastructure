@@ -71,9 +71,14 @@ class WheelRewriteTests(unittest.TestCase):
 class _BuildExt:
     plat_name = "win-amd64"
     compiler: SimpleNamespace
+    parallel: int | None = None
+    extensions = ("one", "two")
 
-    def build_extension(self, ext: object) -> None:
-        self.built = (ext, self.compiler.cc, self.compiler.linker, self.compiler.linker_so)
+    def finalize_options(self) -> None:
+        self.finalized = True
+
+    def build_extensions(self) -> None:
+        self.built = [(ext, self.compiler.cc, self.compiler.linker, self.compiler.linker_so) for ext in self.extensions]
 
 
 class _BdistWheel:
@@ -144,9 +149,20 @@ class CythonBuildTests(unittest.TestCase):
         command.compiler = SimpleNamespace(
             compiler_type="msvc", initialized=False, cc="", linker="", linker_so="", initialize=initialize
         )
-        command.build_extension("ext")
+        command.build_extensions()
         self.assertEqual(started, ["win-amd64"])
-        self.assertEqual(command.built, ("ext", "clang-cl", "lld-link", "lld-link"))
+        self.assertEqual(command.built, [(ext, "clang-cl", "lld-link", "lld-link") for ext in ("one", "two")])
+
+    def test_the_extensions_build_side_by_side_unless_the_caller_says_how_many(self) -> None:
+        for asked, cpus, expected in ((None, 6, 6), (2, 6, 2), (None, None, 1)):
+            command = _commands("link.exe")["build_ext"]()
+            command.parallel = asked
+            with self.subTest(asked=asked, cpus=cpus), mock.patch.object(
+                MODULE["os"], "process_cpu_count", lambda count=cpus: count, create=True
+            ):
+                command.finalize_options()
+                self.assertTrue(command.finalized)
+                self.assertEqual(command.parallel, expected)
 
     def test_the_built_wheel_loses_its_sources(self) -> None:
         with tempfile.TemporaryDirectory() as directory:

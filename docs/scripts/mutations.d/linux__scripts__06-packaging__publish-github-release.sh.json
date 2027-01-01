@@ -30,5 +30,13 @@
   "replace": "  printf '%s\\n' \"$notes\"\n",
   "test": "bash linux/scripts/tests/test-publish-github-release.sh",
   "why": "a dry run's preview would tag and publish"
+ },
+ {
+  "id": "release.refuses-waiting-changes",
+  "target": "linux/scripts/06-packaging/publish-github-release.sh",
+  "find": "refuse_waiting \"$changelog\"\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-publish-github-release.sh",
+  "why": "a release would go out with a change missing from its notes"
  }
 ]

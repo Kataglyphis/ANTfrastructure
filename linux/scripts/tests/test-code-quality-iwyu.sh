@@ -16,9 +16,26 @@ printf '#include <string>\nimport kataglyphis.loader;\n' > "${w}/src/importer.cp
 printf '  export module kataglyphis.api;\n' > "${w}/src/indented.cpp"
 printf 'import <vector>;\n' > "${w}/src/header_unit.cpp"
 printf '#include "x.h"\n' > "${w}/src/x.h"
+: > "${w}/src/empty.cpp"
+
+iwyu_units() ( cd "${w}" && code_quality_find_iwyu_files "$@" | LC_ALL=C sort | tr '\n' ' ' )
 
 t_case "IWYU reads the units without a module declaration or import, and no header"
-t_assert_eq "./src/comment.cpp ./src/plain.cpp " "$(cd "${w}" && code_quality_find_iwyu_files . | LC_ALL=C sort | tr '\n' ' ')"
+t_assert_eq "./src/comment.cpp ./src/empty.cpp ./src/plain.cpp " "$(iwyu_units .)"
+
+t_case "a unit that reaches an import through its headers is not read, a unit with a header of its own is"
+mkdir -p "${w}/tree/harness" "${w}/tree/other"
+printf '#pragma once\nimport kataglyphis.loader;\n' > "${w}/tree/harness/Harness.hpp"
+printf '#include "harness/Harness.hpp"\n' > "${w}/tree/Pictures.hpp"
+printf '#include <vector>\n' > "${w}/tree/other/Harness.hpp"
+printf '#include <string>\n#include "../tree/Pictures.hpp"\n' > "${w}/tree/second_hand.cpp"
+printf '  # include <harness/Harness.hpp>\n' > "${w}/tree/direct.cpp"
+printf '#include "other/Harness.hpp"\n#include <string>\n' > "${w}/tree/clean.cpp"
+t_assert_eq "tree/clean.cpp " "$(iwyu_units tree)"
+
+t_case "a tree without units lists nothing and waits for no input"
+mkdir -p "${w}/none"
+t_assert_eq "" "$(iwyu_units none </dev/null)"
 
 # stub <exit status> <output lines>...: an iwyu_tool that prints the lines and exits with the status.
 stub() {

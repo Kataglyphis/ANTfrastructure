@@ -141,6 +141,13 @@ class StageTests(unittest.TestCase):
         self.assertEqual(S.without_title('Scenes: how they load', 'Scenes'), 'How they load')
         self.assertEqual(S.without_title('Scenes and lights', 'Scenes'), 'Scenes and lights')
 
+    def test_a_link_in_a_topic_stays_on_the_site(self) -> None:
+        linker = S.Linker(REPO, 'develop', [*self.pages, 'LICENSE'], self.pages, base='lab/')
+        row = '| See [notes](lab/notes.md#part) and [terms](LICENSE) | [x](lab/README.md) |\n'
+        cards = S.StartPage(self.root, linker, api=False).cards('## Documentation\n\n' + row)
+        terms = 'https://github.com/Owner/Thing/blob/develop/LICENSE'
+        self.assertIn(f'See [notes](notes.md#part) and [terms]({terms})', cards)
+
     def test_shown_images_are_published_wherever_they_lie(self) -> None:
         self.assertTrue((self.dest / 'lab/plot.png').is_file())
         self.assertTrue((self.dest / S.EXTRA / 'lab/photo.webp').is_file())
@@ -291,6 +298,13 @@ class BesideTests(unittest.TestCase):
         self.index()
         text = (self.source / 'CHANGELOG.md').read_text(encoding='utf-8')
         self.assertIn('[a](a.md#x) [b](b.rst)', text)
+
+    def test_the_changelog_shows_the_entries_that_still_wait(self) -> None:
+        self.add({'CHANGELOG.md': '# Changelog\n\n## Unreleased\n\n## 1.0.0\n\n- Old.\n',
+                  'changelog.d/2026-12-31-new.md': f'# New\n\n- See [a](../{DOCS}/source/a.md#x).\n'})
+        self.index()
+        text = (self.source / 'CHANGELOG.md').read_text(encoding='utf-8')
+        self.assertIn('## Unreleased\n\n### New\n\n- See [a](a.md#x).\n\n## 1.0.0\n', text)
 
     def test_the_readmes_images_lie_where_the_theme_publishes_them(self) -> None:
         index = self.index()

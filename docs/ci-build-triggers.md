@@ -122,10 +122,10 @@ into `develop` runs:
 - `submodule-cycles` and `Type-check Sphinx configuration`
 - `verify` (`renovate-entrypoint.yml`) and `audit` (`security-audit.yml`)
 - the path-filtered `actions-selftest.yml`
-- preflight, `pr-mutations` and their `PR verdict`
+- preflight, `script-tests`, `pr-mutations`, `PR verdict`
   ([the pull request check](mutation-gate.md#the-pull-request-check))
 
-A [proof receipt](proof-receipts.md#what-ci-accepts) can stand in for preflight and `pr-mutations`.
+A [proof receipt](proof-receipts.md#what-ci-accepts) can stand in for the first three.
 Only the owner's pull request reads one.
 The mutation shards and the site build skip there by a job-level `if:`.
 They run in `nightly.yml` with the Windows script tests. Its `Nightly verdict` grades the `develop` head.
@@ -140,7 +140,7 @@ verdict scripts. The harness is `run-tests.sh` and `test-harness.sh`. So is
 fixture, a mutation recipe, a census or an `.allow` list is not risky. That is the
 owner's choice: the nightly full run catches a broken one.
 [`pr_risk.py`](../linux/scripts/pr_risk.py) holds the one path list, and both the `PR verdict` job and a local merge script read it. The verdict
-diffs `origin/<base>...HEAD`. On a risky pull request it is red unless `preflight` and
+diffs `origin/<base>...HEAD`. On a risky pull request it is red unless `preflight`, `script-tests` and
 `pr-mutations` ran and succeeded, even if a job was dropped from its `needs`. A diff it
 cannot take counts as risky. Before merging, `pr_risk.py checks` reads `gh pr checks`:
 a risky pull request needs `preflight`, `pr-mutations` and `PR verdict` to pass. A
@@ -159,10 +159,10 @@ The `workflow_call` ones run when a caller runs:
 |---|---|---|
 | `build-docs.yml` | Docs · build + publish (reusable) | builds a docs site in the image, adds the hub's `.htaccess`, checks its links, and publishes it on a push to `develop` or `main`, and on a dispatch or a scheduled run when asked ([`docs-sites.md`](docs-sites.md#the-reusable-workflow)) |
 | `nightly-gate.yml` | Nightly · gate (reusable) | whether a nightly run of `develop` has work: `nightly-changed.sh` compares the head with the caller's earlier completed runs ([Nightly](branch-and-release-strategy.md#nightly)) |
-| `green-tree-gate.yml` | Green tree · gate (reusable) | whether a push to `develop` has to build, or its pull request was green on the same files ([how](save-runner-time.md#skip-a-build-that-the-pull-request-proved)) |
+| `green-tree-gate.yml` | Green tree · gate (reusable) | whether a lane has to run, or [its pull request](save-runner-time.md#skip-a-build-that-the-pull-request-proved) or [a local run](lane-receipts.md) was green on the same files |
 | `python-ci-linux.yml` | Python CI · Linux (reusable) | Python lint and tests on Linux, for consumer repos; never triggers here. `arches` picks the rows (default `x64 arm64`) |
 | `python-ci-windows.yml` | Python CI · Windows (reusable) | the same for Windows |
-| `lint-gates.yml` | Lint gates (reusable) | `run-lint-gates.sh` over a consumer tree, with duplication reporting by default and a separate strict input |
+| `lint-gates.yml` | Lint gates (reusable) | `run-lint-gates.sh` over a consumer tree, with duplication reporting; its inputs add [the small checks](one-lint-job.md) |
 | `powershell-quality.yml` | PowerShell quality (reusable) | PSScriptAnalyzer and rooted complexity JSON for a consumer's selected PowerShell tree |
 | `mutation-gates.yml` | Mutation gates (reusable) | consumer-owned tracked recipes and nonempty shard proof |
 | `clean-host.yml` | Clean host · Linux packages (reusable) | installs and starts a run's Linux packages on a bare runner; writes a receipt for a GPU candidate ([`gpu-hand-receipts.md`](gpu-hand-receipts.md#check-a-candidate-on-a-clean-host)) |

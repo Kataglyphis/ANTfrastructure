@@ -42,6 +42,7 @@ ENVS=()
 SECRET_FILE=""
 NO_S3_LEVEL=0
 NO_SCCACHE_VOLUME=0
+FRESH_COPY=0
 CMD=()
 
 [ "$#" -ge 1 ] || die "the repo root is required (got no arguments)"
@@ -82,6 +83,8 @@ while [ "$#" -gt 0 ]; do
       SECRET_FILE="$(cd "$(dirname "$2")" && pwd)/$(basename "$2")"; shift 2 ;;
     --no-s3-level) NO_S3_LEVEL=1; shift ;;
     --no-sccache-volume) NO_SCCACHE_VOLUME=1; shift ;;
+    # The tracked files only, and nothing comes back: a runner's checkout, for a run that must not read an old build tree.
+    --fresh-copy) FRESH_COPY=1; shift ;;
     --) shift; CMD=("$@"); break ;;
     *) die "unknown argument \"$1\" (did you forget the -- before the command?)" ;;
   esac
@@ -285,7 +288,15 @@ if [ "${ROOTLESS}" -eq 1 ]; then
   CI_USER="$(image_user)"
   case "${CI_USER}" in ''|0|0:*|root|root:*) CI_USER="" ;; esac
 fi
-if [ -n "${CI_USER}" ]; then
+if [ "${FRESH_COPY}" -eq 1 ]; then
+  [ "${WSLC}" -eq 0 ] || die "--fresh-copy is not passed through wslc; run from a Linux host"
+  # The copy hands the tree to a user by name, so the container starts as root under every engine.
+  CI_USER="${CI_USER:-$(image_user)}"
+  case "${CI_USER}" in ''|0|0:*) CI_USER=root ;; esac
+  USER_SPEC=0:0
+  CHECKOUT_MOUNT=/host-checkout
+  printf 'run-in-ci-image.sh: user %s, as in CI; the tracked files are copied in and nothing is copied back\n' "${CI_USER}" >&2
+elif [ -n "${CI_USER}" ]; then
   # Only the container's root can write the bind mount, so the run works on a copy owned by the image's user.
   CHECKOUT_MOUNT=/host-checkout
   printf 'run-in-ci-image.sh: user %s, as in CI; the checkout is copied in and the files the run writes are copied back (deletions are not)\n' "${CI_USER}" >&2
@@ -393,6 +404,7 @@ if [ -z "${CI_USER}" ]; then
 else
   # What is in a volume stays there, as on a bind mount: a cargo target/ would cost tens of GB in each direction.
   VOLUME_EXCLUDES=()
+  [ "${FRESH_COPY}" -eq 0 ] || VOLUME_EXCLUDES+=(--fresh)
   for volume in "${VOLUMES[@]}"; do
     volume="${volume%/}"
     case "${volume#*:}" in /workspace/?*) VOLUME_EXCLUDES+=("--exclude=./${volume#*:/workspace/}") ;; esac

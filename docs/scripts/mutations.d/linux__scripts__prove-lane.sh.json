@@ -1,0 +1,50 @@
+[
+ {
+  "id": "linux-lane.prove-red-job",
+  "target": "linux/scripts/prove-lane.sh",
+  "find": "[ \"${red}\" -eq 0 ] || die",
+  "replace": "[ \"${red}\" -ge 0 ] || die",
+  "test": "bash linux/scripts/tests/test-prove-lane.sh",
+  "why": "a red job would be signed as green"
+ },
+ {
+  "id": "linux-lane.prove-busy-machine",
+  "target": "linux/scripts/prove-lane.sh",
+  "find": "[ \"$((load * 2))\" -ge \"${threads}\" ]",
+  "replace": "false",
+  "test": "bash linux/scripts/tests/test-prove-lane.sh",
+  "why": "a second heavy build beside another slows both down"
+ },
+ {
+  "id": "linux-lane.prove-workflow-change",
+  "target": "linux/scripts/prove-lane.sh",
+  "find": "[ -z \"${changed}\" ] || die",
+  "replace": "true || die",
+  "test": "bash linux/scripts/tests/test-prove-lane.sh",
+  "why": "a run whose receipt GitHub never accepts costs a whole build"
+ },
+ {
+  "id": "linux-lane.prove-behind-develop",
+  "target": "linux/scripts/prove-lane.sh",
+  "find": "git merge-base --is-ancestor origin/develop HEAD \\\n  || die",
+  "replace": "true \\\n  || die",
+  "test": "bash linux/scripts/tests/test-prove-lane.sh",
+  "why": "GitHub's merge has other files, so the run proves nothing"
+ },
+ {
+  "id": "linux-lane.prove-fresh-copy",
+  "target": "linux/scripts/prove-lane.sh",
+  "find": "local flags=(--fresh-copy)",
+  "replace": "local flags=()",
+  "test": "bash linux/scripts/tests/test-prove-lane.sh",
+  "why": "an old build directory could make a job green"
+ },
+ {
+  "id": "linux-lane.prove-one-digest",
+  "target": "linux/scripts/prove-lane.sh",
+  "find": "[[ \"${digest}\" =~ ^sha256:[0-9a-f]{64}$ ]] || die",
+  "replace": "true || die",
+  "test": "bash linux/scripts/tests/test-prove-lane.sh",
+  "why": "a run that names no image must say so"
+ }
+]

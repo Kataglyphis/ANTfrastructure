@@ -30,15 +30,13 @@ Build scripts cite it. The pins are in `linux/scripts/01-core/versions.env`.
 
 Each is small and open upstream:
 
-1. cerbero 57: the [patch](../linux/upstream/cerbero-spandsp-mirror/0001-cerbero-spandsp-mirror.patch) is ready.
-2. GStreamer 5, 22, 52, 146 and 147.
-3. libcamera 4.
-4. GCC 1: reply on its `gcc-patches@` thread.
-5. LLVM 163: [llvm#257028](https://github.com/llvm/llvm-project/pull/257028) is open for review.
-6. sccache 33: coordinate one lost-S3-write issue with Windows WH11.
+1. GStreamer 5, 22, 52, 146 and 147.
+2. libcamera 4.
+3. GCC 1: reply on its `gcc-patches@` thread.
+4. IREE 176. Reduce it on a WebGPU build first.
 
-Before filing, run [the checklist](patch-register.md#before-filing-anything). Upstream fixed
-entries 2, 10, 11 and 12 before we looked.
+Before filing, run [the checklist](patch-register.md#before-filing-anything). Read upstream's
+main first. It fixed entries 2, 10, 11, 12, 57 and 178 before we looked.
 
 ## Entries cited from code
 

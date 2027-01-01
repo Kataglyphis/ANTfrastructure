@@ -38,5 +38,13 @@
   "replace": "    if max(dates) > through:\n",
   "test": "bash linux/scripts/tests/test-local-proof-tools.sh -k changelog_archive",
   "why": "a misordered archive would pass the cut's own check"
+ },
+ {
+  "id": "lib.changelog-entries-before-archive",
+  "target": "linux/scripts/local-proof/archive-changelog-date.py",
+  "find": "    if any((root / 'changelog.d').glob('*.md')):",
+  "replace": "    if False:",
+  "test": "python3 linux/scripts/tests/local_proof_tool_tests.py",
+  "why": "an archive would close over a date whose entries still wait"
  }
 ]

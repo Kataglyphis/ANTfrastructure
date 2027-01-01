@@ -1,0 +1,34 @@
+[
+ {
+  "id": "actions.early-pull-counts-the-floor",
+  "target": ".github/actions/prepare-linux-ci-host/early-pull.sh",
+  "find": " && [ \"$((free_gb + freed))\" -ge \"${min_free}\" ]",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-early-pull.sh",
+  "why": "a runner the check must refuse would pull the image first and run out of disk in the build"
+ },
+ {
+  "id": "actions.early-pull-needs-room-for-the-image",
+  "target": ".github/actions/prepare-linux-ci-host/early-pull.sh",
+  "find": " && [ \"${free_gb}\" -ge \"${image}\" ]",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-early-pull.sh",
+  "why": "with the check off, a small runner would fill its disk while the cleanup still runs"
+ },
+ {
+  "id": "actions.early-pull-fast-frees-less",
+  "target": ".github/actions/prepare-linux-ci-host/early-pull.sh",
+  "find": "fast) freed=9 ;;",
+  "replace": "fast) freed=30 ;;",
+  "test": "bash linux/scripts/tests/test-early-pull.sh",
+  "why": "the fast cleanup frees a third, so its runner may miss the floor after the pull"
+ },
+ {
+  "id": "actions.early-pull-honours-pull-first",
+  "target": ".github/actions/prepare-linux-ci-host/early-pull.sh",
+  "find": "[ \"${pull_first}\" = true ] && ",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-early-pull.sh",
+  "why": "pull-first false asks for the steps one after another"
+ }
+]
