@@ -106,8 +106,8 @@
  {
   "id": "rust.web-lane-stats-dumped",
   "target": "linux/scripts/06-packaging/web-lane-tools.sh",
-  "find": "  dump_compiler_cache_stats\n}",
-  "replace": "  return 0\n}",
+  "find": "then dump_compiler_cache_stats; fi\n}",
+  "replace": "then :; fi\n}",
   "test": "bash linux/scripts/tests/test-web-lane-tools.sh",
   "why": "a clipped step log keeps only what the producer prints; the stats are the measurement"
  },
