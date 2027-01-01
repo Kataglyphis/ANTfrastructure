@@ -98,7 +98,7 @@ append_runtime_image_output() {
   local parent_pin="${4:-}" parent_stage="${5:-}"
 
   _ario_out+=(-t "${tag}")
-  # nerdctl's default packs with gzip on one core, and the push packs again: docs/cross-build-verification.md#runtime-image-push-retries
+  # nerdctl's default packs with gzip on one core, and the push packs again: docs/family-run.md#a-disk-too-small-for-all-arches
   [ "${CROSS_LAYER_COMPRESSION:-zstd}" != zstd ] || _ario_out+=(--output "type=docker,compression=zstd,oci-mediatypes=true")
 
   # Provenance as labels: they ride the image config through -t and the push, which annotations cannot.

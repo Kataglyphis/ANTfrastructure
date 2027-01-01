@@ -2,7 +2,7 @@
 set -euo pipefail
 IFS=$'\n\t'
 
-# The PyAV wheel against our FFmpeg. See docs/linux-cross-builds.md § Cross Python wheels
+# The PyAV wheel against our FFmpeg. See docs/pyav.md § How the wheel is built
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # shellcheck disable=SC1091

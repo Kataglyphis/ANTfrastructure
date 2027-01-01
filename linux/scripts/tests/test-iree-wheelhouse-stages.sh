@@ -105,7 +105,7 @@ done
 abi=cp314
 case "$0" in *-cp314t) abi=cp314t ;; esac
 name="$(basename "${proj}")"
-case "${proj}" in */core/python) name="${STUB_CORE_NAME:-core}" ;; esac
+case "${proj}" in */core/python) name=core ;; esac
 [ -n "${dist}" ] && mkdir -p "${dist}" && \
   : > "${dist}/iree_base_${name}-3.11.0-cp314-${abi}-linux_riscv64.whl"
 exit 0

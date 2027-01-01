@@ -40,7 +40,7 @@ printf 'build-start %s\n' "${v}" >> "${EVENTS}"
 env | grep -E '^(CHAIN_ARCHES|CHAIN_FROM_STAGE|CHAIN_PUSH|CROSS_RUNTIME_DEFER_PUBLISH|CROSS_RUN_ID|CROSS_VARIANT|CHAIN_LOG)=' | sort > "${FLOW}/env.${v}"
 aw="BUILD_AWAIT_${v}"; [ -z "${!aw:-}" ] || await "${!aw}"
 rmdir "${FLOW}/building"
-[ "${v}" != latest ] || printf '[INFO] [runtime-push] arch=sdk-%s queued epoch=%s tag=x\n' "${CHAIN_ARCHES}" "${SDK_EPOCH:-1700000000}" > "${CHAIN_LOG}"
+[ "${v}" != latest ] || printf '[INFO] [runtime-push] arch=sdk-%s queued epoch=%s tag=x\n' "${CHAIN_ARCHES}" "${SDK_EPOCH}" > "${CHAIN_LOG}"
 printf 'build-end %s\n' "${v}" >> "${EVENTS}"
 rc="BUILD_RC_${v}"; exit "${!rc:-0}"
 EOF
@@ -107,7 +107,7 @@ chmod +x "${W}"/bin/* "${W}"/fakebin/*
 # flow <name> [VAR=value...] [-- args]: one driver run; sets FLOW, EVENTS, STATE, RC and OUT.
 flow() {
   local arg
-  local -a envs=(DISK_RC=0 INDEX_SECS=0.2 PREPARE_RC=0)
+  local -a envs=(DISK_RC=0 INDEX_SECS=0.2 PREPARE_RC=0 SDK_EPOCH=1700000000)
   FLOW="${W}/$1"
   shift
   for arg in "$@"; do

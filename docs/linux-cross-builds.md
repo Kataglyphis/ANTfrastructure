@@ -1416,7 +1416,7 @@ abi3 tagging patched out (`_iree_patch_setup_py_abi3` in
 
 - **amd64** — NATIVE build (target arch == build arch), `IREE_BUILD_COMPILER=ON`
   (`_iree_build_target_native`): ships **both** `iree_base_compiler` and
-  `iree_base_runtime`, plus the pure-Python `iree_base_core` the compiler requires since 3.15.
+  `iree_base_runtime`.
 - **arm64 / riscv64** — CROSS build, **RUNTIME-ONLY**
   (`-DIREE_BUILD_COMPILER=${IREE_CROSS_BUILD_COMPILER}`, default `OFF`,
   `_iree_build_target_cross`), so only `iree_base_runtime` ships. This is
@@ -1818,11 +1818,6 @@ set — setuptools itself reads them
 `03-media/build/pyav/build-pyav.sh`,
 `05-frameworks/torch/build-app-wheelhouse.sh`,
 `03-media/build/onnxruntime/build/60-build-genai.sh`.
-
-PyAV builds from its PyPI sdist, as on Windows: since 19.1 the Git tag lacks the generated Cython sources. The sdist's
-checksum is `03-media/build/pyav/sdist.sha256`, not `versions.env`, whose every edit rebuilds the compiler image. It
-moves with `PYAV_VERSION`. PyAV compiles with `-flto`, and lld links GCC's slim LTO objects into an empty module without an
-error, so the objects are fat. A PyAV that does not build, or whose module exports no init function, stops the media stage.
 
 ### onnxruntime-genai on riscv64 (GEN1, 2026-08-31)
 

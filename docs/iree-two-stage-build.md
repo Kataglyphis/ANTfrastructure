@@ -100,6 +100,11 @@ git and points CMake at the folders. A name that IREE changed stops the build. U
 `patches/iree/apply-iree-patches.sh compiler` runs first. The cross lanes take neither step, because their images get no
 compiler of ours ([what the patches fix](upstream-patches-ml-evidence.md#172-to-178-iree-in-the-browser)).
 
+### The core package
+
+IREE's compiler requires `iree-base-core`, which the native build makes from `core/python`. Its wheel is pure Python, so it
+needs no row in the free-threading table: the store check refuses an unknown package only when its wheel holds an extension.
+
 ## One host stage per chain
 
 The host tools run on the build platform, so arm64 and riscv64 need the same ones, and building them
