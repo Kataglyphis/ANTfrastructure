@@ -65,17 +65,17 @@
   "class": "optimisation",
   "importance": "nothing breaks; every CUDA compile misses the cache",
   "status": {
-   "state": "filed",
+   "state": "fixed-upstream",
    "refs": [
     {
      "ref": "mozilla/sccache#3307",
-     "upstream": "open"
+     "upstream": "merged"
     }
    ],
-   "note": "one normalization shared by both lanes; current d574a6d lacks #3307's separated parser entries and ORT v1.32.0 still emits both separated branches"
+   "note": "one normalization for both lanes; the pinned d574a6d is older than the merge 2d5cf152, and ORT v1.32.0 still emits both separated branches"
   },
   "retired_by": "SCCACHE_SOURCE_REV at the first commit with #3307; clean unnormalized cache A/B required",
-  "next": "follow #3307; before removal run an unnormalized current-pin compile/cache A/B and verify hits without changing flags",
+  "next": "raise SCCACHE_SOURCE_REV to 2d5cf152 or later with its checksums; before removal run an unnormalized current-pin compile/cache A/B and verify hits without changing flags",
   "evidence": [
    "docs/upstream-patches-onnxruntime.md#26-onnxruntime-joined-cuda-standard-options-for-sccache"
   ]
