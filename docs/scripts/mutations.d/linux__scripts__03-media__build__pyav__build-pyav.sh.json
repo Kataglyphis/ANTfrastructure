@@ -2,8 +2,8 @@
  {
   "id": "lib.pyav-failure-stops",
   "target": "linux/scripts/03-media/build/pyav/build-pyav.sh",
-  "find": "pyav_fail() { err \"PyAV wheel not built: $*\"; }",
-  "replace": "pyav_fail() { warn \"PyAV wheel not built: $*\"; exit 0; }",
+  "find": "    err \"PyAV wheel not built: $*\"",
+  "replace": "    warn \"PyAV wheel not built: $*\"; exit 0",
   "test": "bash linux/scripts/tests/test-pyav-sdist.sh",
   "why": "the stage passed without PyAV, and the final gate refused the image 12 hours later"
  },

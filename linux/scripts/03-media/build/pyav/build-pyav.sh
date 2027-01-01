@@ -36,7 +36,9 @@ FFMPEG_LIBDIR=""
 NPROC="$(media_jobs)"
 
 # The final gate refuses an image without PyAV, hours later, so a missing wheel stops the stage here.
-pyav_fail() { err "PyAV wheel not built: $*"; }
+pyav_fail() {
+    err "PyAV wheel not built: $*"
+}
 
 pyav_preflight() {
     if cross_build_is_active; then
