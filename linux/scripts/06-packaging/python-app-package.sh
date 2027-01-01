@@ -141,7 +141,8 @@ package_deb() {
   app_packaging_write_deb_control "${root}/DEBIAN/control" "${APP_ID}" "${VERSION}" "${DEB_ARCH}" \
     "${MAINTAINER}" "${depends}" "${APP_NAME}" "${DESCRIPTION}" "${HOMEPAGE}"
   chmod 0755 "${root}/DEBIAN"
-  dpkg-deb --root-owner-group -Zgzip --build "${root}" "${output}" > /dev/null
+  # tar's gzip level: dpkg-deb's default, 9, takes more than twice as long for 3 % less.
+  dpkg-deb --root-owner-group -Zgzip -z6 --build "${root}" "${output}" > /dev/null
   verify_package "${output}" "opt/${APP_ID}" || return $?
   [ "${RUN_TESTS}" = true ] || return 0
   if [ "$(id -u)" -eq 0 ] || sudo -n true > /dev/null 2>&1; then

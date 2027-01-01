@@ -87,6 +87,15 @@ on:
         required: false
         type: string
         default: ''
+      compiler-cache-key:
+        description: >-
+          Lane id of a compiler cache kept across runs; the arch is appended. The caller's
+          ci_tests.sh and ci_packaging.sh opt in with PYTHON_BUILD_COMPILER_CACHE=on. This lane
+          may not delete entries, so the caller prunes `<key>-<arch>` with compiler-cache-prune.
+          Empty keeps none.
+        required: false
+        type: string
+        default: ''
       package-emulated:
         description: >-
           Run the packaging step on the emulated riscv64 row as well. Set true
@@ -369,6 +378,14 @@ jobs:
             bash -lc "bash scripts/linux/ci_static_analysis.sh
             '${{ matrix.arch }}' '${{ inputs.static-analysis-python-version }}'"
 
+      - name: Restore the compiler cache
+        id: compiler-cache
+        if: inputs.compiler-cache-key != '' && matrix.arch != 'riscv64' && !inputs.host-gpu-runtime
+        uses: Kataglyphis/ANTfrastructure/.github/actions/compiler-cache-restore@develop
+        with:
+          key: ${{ inputs.compiler-cache-key }}-${{ matrix.arch }}
+          env: SCCACHE_CACHE_SIZE=1G
+
       - name: Run Python tests
         id: tests
         uses: Kataglyphis/ANTfrastructure/.github/actions/run-in-linux-container@develop
@@ -383,6 +400,7 @@ jobs:
             -e FREE_THREADED_SYNC_EXTRAS=${{ inputs.free-threaded-extras }}
             -e SYNC_EXTRAS=${{ inputs.test-extras }}
             ${{ matrix.arch == 'riscv64' && inputs.package-emulated && '-e UV_CACHE_DIR=/workspace/.uv-cache' || '' }}
+            ${{ steps.compiler-cache.outputs.docker-args }}
           script: >-
             bash -lc "bash scripts/linux/ci_tests.sh
             '${{ inputs.package-name }}' '${{ inputs.test-python-versions }}'"
@@ -432,6 +450,7 @@ jobs:
             ${{ matrix.arch == 'riscv64' && inputs.package-emulated && '-e UV_CACHE_DIR=/workspace/.uv-cache' || '' }}
             ${{ matrix.arch == 'riscv64' && inputs.package-emulated && '-e PACKAGING_CROSS_TARGET=riscv64' || '' }}
             -e SYNC_EXTRAS=${{ matrix.arch == 'riscv64' && inputs.test-extras || '' }}
+            ${{ steps.compiler-cache.outputs.docker-args }}
             -e PYTHON_FREE_THREADED_WHEEL=${{ inputs.free-threaded-wheel }}
             -e PYTHON_APP_PYTHON_RUNTIME=${{ inputs.app-python-runtime }}
             ${{ inputs.host-gpu-runtime && '-e PYTHON_APP_HOST_GPU_RUNTIME=true' || '' }}
@@ -439,6 +458,13 @@ jobs:
           script: >-
             bash -lc "bash scripts/linux/ci_packaging.sh
             '${{ inputs.packaging-python-version }}'"
+
+      # After a red build too: what compiled is kept for the next run.
+      - name: Save the compiler cache
+        if: ${{ !cancelled() && steps.compiler-cache.outcome == 'success' }}
+        uses: Kataglyphis/ANTfrastructure/.github/actions/compiler-cache-save@develop
+        with:
+          key: ${{ inputs.compiler-cache-key }}-${{ matrix.arch }}
 
       # flatpak-builder and flatpak run sandbox with bubblewrap, which needs a privileged container.
       - name: Packaging Flatpak

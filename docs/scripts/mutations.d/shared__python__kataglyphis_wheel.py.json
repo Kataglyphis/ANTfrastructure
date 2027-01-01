@@ -14,5 +14,13 @@
   "replace": "",
   "test": "python3 linux/scripts/tests/test-wheel-rewrite.py CythonBuildTests.test_a_linux_extension_passes_the_packages_hardening_gate",
   "why": "a compiled Python module must have a stack protector, as the C++ programs do"
+ },
+ {
+  "id": "packaging.python-modules-build-side-by-side",
+  "target": "shared/python/kataglyphis_wheel.py",
+  "find": "                self.parallel = build_jobs()\n",
+  "replace": "                pass\n",
+  "test": "python3 linux/scripts/tests/test-wheel-rewrite.py CythonBuildTests.test_the_extensions_build_side_by_side_unless_the_caller_says_how_many",
+  "why": "116 modules built one after another took 3 min per wheel on a 4-core runner, with three cores idle"
  }
 ]
