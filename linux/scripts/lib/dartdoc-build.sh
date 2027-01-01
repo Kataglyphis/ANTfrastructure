@@ -49,9 +49,11 @@ _dartdoc_build_locked_pin() {
   return "${rc}"
 }
 
-# _dartdoc_build_has_parser <python> <version>: does it import markdown_it at exactly that version?
+# _dartdoc_build_has_parser <python> <version> [parts]: does it import markdown_it at that version, or at one with the same first parts?
 _dartdoc_build_has_parser() {
-  "$1" -c 'import sys, markdown_it; sys.exit(markdown_it.__version__ != sys.argv[1])' "$2" >/dev/null 2>&1
+  "$1" -c 'import sys, markdown_it
+have, want = (version.split(".")[: int(sys.argv[2])] for version in (markdown_it.__version__, sys.argv[1]))
+sys.exit(have != want)' "$2" "${3:-9}" >/dev/null 2>&1
 }
 
 # _dartdoc_build_host_venv [requirements]: a workstation without the image; the one path that downloads.
@@ -100,7 +102,10 @@ dartdoc_build_prepare_python_env() {
   if [[ -n "${python}" ]] && _dartdoc_build_has_parser "${python}" "${pin}"; then
     info "Using ${python}: it imports markdown-it-py ${pin}"
   elif [[ "${CI:-}" == "true" || -d "${_DARTDOC_BUILD_IMAGE_VENV}" ]]; then
-    err "python3 (${python:-not found}) lacks markdown-it-py ${pin}; CI and the image never download it. Put it in the image from ${requirements}, or set DARTDOC_BUILD_PYTHON."
+    # A pin moves hours or days before the image that carries it.
+    _dartdoc_build_has_parser "${python}" "${pin}" 1 ||
+      err "python3 (${python:-not found}) lacks markdown-it-py ${pin%%.*}; CI and the image never download it. Put ${pin} in the image from ${requirements}, or set DARTDOC_BUILD_PYTHON."
+    warn "${python} has another markdown-it-py ${pin%%.*} than the ${pin} of ${requirements}; the next image brings that one"
   else
     _dartdoc_build_host_venv "${DARTDOC_BUILD_REQUIREMENTS:-}" || return 1
     python="${DARTDOC_BUILD_PYTHON}"
