@@ -194,7 +194,7 @@
  {
   "id": "lib.family-run-drops-own-layers",
   "target": "linux/scripts/family-run.sh",
-  "find": "    fr_drop_layers \"${v}\" \"${started}\"\n",
+  "find": "    fr_drop_layers \"${v}\"\n",
   "replace": "",
   "test": "bash linux/scripts/tests/test-family-run.sh",
   "why": "the finished arch's 109 GB filled the disk of the next one"
@@ -214,5 +214,13 @@
   "replace": "",
   "test": "bash linux/scripts/tests/test-family-run.sh",
   "why": "a broken push left a packed wrapper that every retry refused as moved"
+ },
+ {
+  "id": "lib.family-run-first-start",
+  "target": "linux/scripts/family-run.sh",
+  "find": "  [ ! -s \"${mark}\" ] || return 0",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-family-run.sh",
+  "why": "a rebuild would leave the failed build's 130 GB behind"
  }
 ]

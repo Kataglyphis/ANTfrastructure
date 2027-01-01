@@ -215,13 +215,21 @@ fr_uploaded() { [ -e "${FR_STATE}/pushed.$1" ] && [ "$(cat "${FR_STATE}/upload-$
 # <unit>: a new build has a new digest, so neither the old pins nor an old verdict may meet it.
 fr_forget() { rm -f "${FR_STATE}"/{pushed.,green.,index-wait.}"$1" "${FR_STATE}/upload-$1.rc" "${FR_STATE}/$1.digests"; }
 
-# <unit> <build start>: no later build reads what this one made after its sdk, and the registry has those stages. A variant's chain starts after the sdk.
-fr_drop_layers() {
-  local since="$2"
-  [ "${FR_SPLIT}${FR_PUSH}" = 11 ] || return 0
+# <unit>: notes when its own layers begin: after the sdk, which a variant's chain starts from. The first build's time stays, or a rebuild would leave that one's layers behind.
+fr_mark_layers() {
+  local mark="${FR_STATE}/layers.$1" since
+  [ ! -s "${mark}" ] || return 0
+  since="$(date +%s)"
   [ "$(fr_variant "$1")" != latest ] \
-    || since="$(sed -n "s/^.*\[runtime-push\] arch=sdk-${1#*.} queued epoch=\([0-9]*\).*/\1/p" "${FR_STATE}/build-$1.log" | tail -n 1)"
-  _disk_guard_drop_layers_since "${since}"
+    || since="$(sed -n "s/^.*\[runtime-push\] arch=sdk-${1#*.} queued epoch=\([0-9]*\).*/\1/p" "${FR_STATE}/build-$1.log" 2>/dev/null | head -n 1)"
+  [ -z "${since}" ] || printf '%s\n' "${since}" > "${mark}"
+}
+
+# <unit>: no later build reads what this one made after its sdk, and the registry has those stages.
+fr_drop_layers() {
+  [ "${FR_SPLIT}${FR_PUSH}" = 11 ] || return 0
+  fr_mark_layers "$1"
+  _disk_guard_drop_layers_since "$(cat "${FR_STATE}/layers.$1" 2>/dev/null)"
 }
 
 # Each finished upload's verdict, recorded once.
@@ -312,7 +320,7 @@ fr_verdict() {
 }
 
 fr_cmd_run() {
-  local v rc units started
+  local v rc units
   fr_validate
   cd "${FR_REPO}"
   [ -n "${FR_STATE}" ] || FR_STATE="${FR_REPO}/logs/family-run/$(date +%Y%m%d-%H%M%S)"
@@ -339,7 +347,7 @@ fr_cmd_run() {
     fi
     fr_note build-start "${v}" "log ${FR_STATE}/build-${v}.log"
     rc=0
-    started="$(date +%s)"
+    fr_mark_layers "${v}"
     fr_build "${v}" || rc=$?
     if [ "${rc}" -ne 0 ]; then
       fr_fail "build ${v} rc=${rc} (log ${FR_STATE}/build-${v}.log)"
@@ -349,7 +357,7 @@ fr_cmd_run() {
     [ "${FR_PUSH}" = 1 ] || continue
     : > "${FR_STATE}/green.${v}"
     fr_start_upload "${v}"
-    fr_drop_layers "${v}" "${started}"
+    fr_drop_layers "${v}"
   done
   fr_wait_uploads
   fr_verdict

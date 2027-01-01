@@ -40,7 +40,7 @@ printf 'build-start %s\n' "${v}" >> "${EVENTS}"
 env | grep -E '^(CHAIN_ARCHES|CHAIN_FROM_STAGE|CHAIN_PUSH|CROSS_RUNTIME_DEFER_PUBLISH|CROSS_RUN_ID|CROSS_VARIANT|CHAIN_LOG)=' | sort > "${FLOW}/env.${v}"
 aw="BUILD_AWAIT_${v}"; [ -z "${!aw:-}" ] || await "${!aw}"
 rmdir "${FLOW}/building"
-[ "${v}" != latest ] || printf '[INFO] [runtime-push] arch=sdk-%s queued epoch=1700000000 tag=x\n' "${CHAIN_ARCHES}" >> "${CHAIN_LOG}"
+[ "${v}" != latest ] || printf '[INFO] [runtime-push] arch=sdk-%s queued epoch=%s tag=x\n' "${CHAIN_ARCHES}" "${SDK_EPOCH:-1700000000}" > "${CHAIN_LOG}"
 printf 'build-end %s\n' "${v}" >> "${EVENTS}"
 rc="BUILD_RC_${v}"; exit "${!rc:-0}"
 EOF
@@ -193,6 +193,11 @@ t_assert_ok _lt "$(_at "drop-layers [0-9]+")" "$(_at "build-start nvidia" last)"
 t_case "a split :latest arch drops what it made after its sdk, which later arches and variants read"
 flow split-latest BUILD_RC_nvidia=1 -- --split-arches
 t_assert_eq "3" "$(grep -c -x -e 'drop-layers 1700000000' "${EVENTS}")"
+
+t_case "a rebuild after a stop also drops what the first build made"
+flow rebuild BUILD_RC_latest=1 -- --split-arches
+flow rebuild SDK_EPOCH=1800000000 BUILD_RC_nvidia=1 -- --split-arches
+t_assert_eq "drop-layers 1700000000" "$(grep -e '^drop-layers' "${EVENTS}" | head -n 1)"
 
 t_case "a run that stopped goes on: an uploaded build is skipped, a failed one is built again under fresh pins"
 flow resume BUILD_RC_rocm=1 -- --from-variant nvidia --split-arches

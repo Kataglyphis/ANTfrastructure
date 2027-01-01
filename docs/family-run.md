@@ -49,7 +49,7 @@ Use `--split-arches` when `--disk-check` refuses a variant's arches together.
 - One index follows the variant's last arch. It waits until every arch is in the registry. A failed upload
   stops it.
 - The index step pulls a freed wrapper again.
-- After each green build, the layers made since its SDK stage leave BuildKit's store. No later build reads them, and the
+- After each green build, the layers made since its SDK stage leave BuildKit's store, a stopped try's included. No later build reads them, and the
   registry has the stages. For amd64 that was 109 GB of 152 GB on 2027-01-01. Cache mounts and everything up to the
   SDK stay.
 - Retry one arch with `--upload <v>.<arch>`.
