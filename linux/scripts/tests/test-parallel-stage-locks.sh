@@ -22,7 +22,7 @@ for block in re.split(r"(?m)^(?=FROM )", open(sys.argv[1], encoding="utf-8").rea
     for mount in re.findall(r"--mount=(type=cache\S*)", block):
         option = dict(part.split("=", 1) for part in mount.split(",") if "=" in part)
         if option.get("sharing") == "locked":
-            key = re.sub(r"\$\{(\w+)\}", lambda found: args.get(found[1], found[0]), option.get("id", option["target"]))
+            key = re.sub(r"\$\{(\w+)\}", lambda found, args=args: args.get(found[1], found[0]), option.get("id", option["target"]))
             held.setdefault(key, []).append(name)
 
 
