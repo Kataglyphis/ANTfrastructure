@@ -101,7 +101,8 @@ the host's tool versions helps to explain such a difference.
 
 ## Owner setup
 
-Once per signing host, create the key and register it as a signing key:
+Make one key on each host that runs the checks. On Windows, do it in the WSL distro that runs the Linux
+suites. `gh auth status` there must show the owner's account.
 
 ```bash
 mkdir -p ~/.config/kataglyphis/proof-receipt
@@ -109,6 +110,21 @@ ssh-keygen -t ed25519 -N '' -C proof-receipt -f ~/.config/kataglyphis/proof-rece
 gh auth refresh -h github.com -s admin:ssh_signing_key
 gh ssh-key add ~/.config/kataglyphis/proof-receipt/id_ed25519.pub --type signing --title proof-receipt
 ```
+
+- `ssh-keygen` makes a key without a passphrase, because the scripts sign unattended.
+- `gh auth refresh` opens the browser and lets `gh` manage signing keys.
+- `gh ssh-key add` registers the public half. Give a second host its own title, such as
+  `proof-receipt-laptop`. Titles are public.
+
+Verify: this prints the key once GitHub knows it.
+
+```bash
+gh api "users/$(gh api user --jq .login)/ssh_signing_keys" --jq '.[].key' \
+  | grep -F "$(cut -d' ' -f2 ~/.config/kataglyphis/proof-receipt/id_ed25519.pub)"
+```
+
+Never copy the private key to another host. When a host retires, delete its key on GitHub. To take the
+extra permission back, run `gh auth refresh -h github.com -r admin:ssh_signing_key`.
 
 `KATAGLYPHIS_PROOF_KEY` names another key file. An authentication key on the account does not count.
 
