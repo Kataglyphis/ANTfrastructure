@@ -221,7 +221,7 @@ fr_mark_layers() {
   [ ! -s "${mark}" ] || return 0
   since="$(date +%s)"
   [ "$(fr_variant "$1")" != latest ] \
-    || since="$(sed -n "s/^.*\[runtime-push\] arch=sdk-${1#*.} queued epoch=\([0-9]*\).*/\1/p" "${FR_STATE}/build-$1.log" 2>/dev/null | head -n 1)"
+    || since="$(sed -n "s/^.*\[runtime-push\] arch=sdk-${1#*.} queued epoch=\([0-9]*\).*/\1/p" "${FR_STATE}/build-$1.log" 2>/dev/null | head -n 1 || true)"
   [ -z "${since}" ] || printf '%s\n' "${since}" > "${mark}"
 }
 
