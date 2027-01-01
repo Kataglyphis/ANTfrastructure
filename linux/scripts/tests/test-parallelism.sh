@@ -128,7 +128,7 @@ _ort_cmake_level() {
     info() { :; }
     compute_jobs_with_mem_cap() { printf '7'; }
     unset CMAKE_BUILD_PARALLEL_LEVEL
-    JOBS="$1"
+    export JOBS="$1"
     detect_jobs
     printenv CMAKE_BUILD_PARALLEL_LEVEL
   )

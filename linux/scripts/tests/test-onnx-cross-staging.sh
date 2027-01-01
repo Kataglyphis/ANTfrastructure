@@ -56,7 +56,7 @@ for ready in yes no; do
   done
 done
 t_case 'GenAI compiles neither its tests nor its benchmark, native or cross'
-_base="$(CMAKE_POLICY_VERSION_MINIMUM=3.5 GENAI_CONFIG=Release GENAI_GUIDANCE_ARGS=(); eval "$(sed -n '/^GENAI_BASE_ARGS=($/,/^)$/p' "$repo/linux/scripts/03-media/build/onnxruntime/build/60-build-genai.sh")"; printf '%s ' "${GENAI_BASE_ARGS[@]}")"
+_base="$(export CMAKE_POLICY_VERSION_MINIMUM=3.5 GENAI_CONFIG=Release; eval "$(sed -n '/^GENAI_BASE_ARGS=($/,/^)$/p' "$repo/linux/scripts/03-media/build/onnxruntime/build/60-build-genai.sh")"; printf '%s ' "${GENAI_BASE_ARGS[@]}")"
 t_assert_contains "$_base" '--cmake_extra_defines CMAKE_POLICY_VERSION_MINIMUM=3.5 ENABLE_TESTS=OFF ENABLE_MODEL_BENCHMARK=OFF ' 'both defines sit behind --cmake_extra_defines'
 t_case 'GenAI cross options preserve suffix, wheel platform, and caller options after toolchain args'
 GENAI_CROSS_BUILD=true; GENAI_BASE_ARGS=('initial arg')
