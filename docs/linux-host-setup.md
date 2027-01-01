@@ -1195,10 +1195,8 @@ tools keep using the repo's checksum pins or uv-managed versions.
 
 The individual prerequisites below remain useful on native Linux hosts.
 
-`preflight.sh` fails on a correctly-set-up Linux host without these. `uv`,
-`shellcheck` and `uidmap` were undeclared until 2026-09-15. All but `uidmap` are
-user-scope and need no sudo. Two tools this list used to lead with, `pwsh` and
-`pytest`, are no longer preflight prerequisites.
+`preflight.sh` fails on a Linux host without these. All but `uidmap` are
+user-scope and need no sudo.
 
 **PowerShell is no longer needed by preflight.** The `shared-config` slug used to
 shell out to `shared/config/Sync-SharedConfig.ps1`, and without `pwsh` it failed
@@ -1267,6 +1265,10 @@ fails and [B3c](#b3c-install-rootless-into-homelocal-no-sudo) cannot proceed:
 sudo apt install -y uidmap
 grep "^$(whoami):" /etc/subuid /etc/subgid   # ranges must exist (usually preallocated)
 ```
+
+### D6. The signing key for proof receipts
+
+[Make a signing key](proof-receipts.md#owner-setup). Without it, GitHub repeats the checks that passed here.
 
 ## Phase E — Package sources and automatic updates
 

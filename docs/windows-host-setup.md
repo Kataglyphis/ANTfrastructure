@@ -535,8 +535,7 @@ winget install --id Ninja-build.Ninja -e --scope user          # CMake fixture s
 ```
 
 Git Bash runs preflight, but most Linux unit suites call a bare `python3`, which is the Store
-stub there: on 2026-10-27 a fresh host failed 197 of them that way. Run those suites, and the
-full local check, in an Ubuntu WSL2 distro instead:
+stub there. Run those suites, and the full local check, in an Ubuntu WSL2 distro instead:
 
 ```pwsh
 wsl -d Ubuntu-26.04 -- bash -lc 'cd /mnt/c/<checkout> && bash linux/scripts/wsl-quality.sh setup'
@@ -552,6 +551,8 @@ wsl -d Ubuntu-26.04 -u root -- bash /mnt/c/<checkout>/linux/scripts/01-core/base
 ```
 
 Verify: `setup` ends with `Locked Python quality environment is ready.`
+
+Now [make a signing key](proof-receipts.md#owner-setup). Without it, GitHub repeats passed checks.
 
 ### B8. Linux containers: WSL containers (`wslc`)
 
