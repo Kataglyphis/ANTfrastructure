@@ -27,6 +27,8 @@
 
 - `release_data_item.py` knows the kind `text-embedding`: the archive, the licence files, the metadata and the contract, without
   packages or a loose checkpoint ([data-repositories.md](docs/data-repositories.md#check-the-exact-payload)).
+- The check after a publication read a release's title as `title`, but GitHub sends it as `name`. So it failed on the first
+  release it met, which was complete. The tests had the same wrong field.
 
 ## 2027-01-01 — The Android libraries build side by side
 
