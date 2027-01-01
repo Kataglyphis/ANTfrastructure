@@ -160,6 +160,15 @@ if ($IsWindows) {
             try { Move-FileToFresh -Path $Path -RegionBytes 16MB -KeepBytes ([long]::MaxValue) 6>$null } catch { "$_" } finally { Set-Item "function:script:$Function" $script:real }
         } $File.Path $Function $Call $Instead
     }
+    function New-UndrainedFile {
+        # A finished copy whose old file still holds a byte, as after a crash between the note and the freeing.
+        param([string]$Name)
+        $file = New-ScatteredFile $Name
+        $null = Stop-TestMove $file -Function 'Complete-FileMove' -Call 1
+        $stream = [IO.File]::OpenWrite($file.Path)
+        try { $stream.Position = 48MB; $stream.WriteByte(1) } finally { $stream.Dispose() }
+        return $file
+    }
     function Get-MovedByte { param($File) (Get-Content -LiteralPath "$($File.Path).fresh.json" -Raw | ConvertFrom-Json).Done }
 
     Describe 'WindowsFileRewrite moves a file into a new one' {
@@ -198,19 +207,13 @@ if ($IsWindows) {
         }
 
         It 'frees what the note names when the crash came between the note and the freeing' {
-            $file = New-ScatteredFile 'unfreed.bin'
-            $null = Stop-TestMove $file -Function 'Complete-FileMove' -Call 1
-            $stream = [IO.File]::OpenWrite($file.Path)
-            try { $stream.Position = 48MB; $stream.WriteByte(1) } finally { $stream.Dispose() }
+            $file = New-UndrainedFile 'unfreed.bin'
             Invoke-TestMove $file
             Assert-True (Test-Whole $file)
         }
 
         It 'keeps both files while the old one holds data' {
-            $file = New-ScatteredFile 'undrained.bin'
-            $null = Stop-TestMove $file -Function 'Complete-FileMove' -Call 1
-            $stream = [IO.File]::OpenWrite($file.Path)
-            try { $stream.Position = 48MB; $stream.WriteByte(1) } finally { $stream.Dispose() }
+            $file = New-UndrainedFile 'undrained.bin'
             Assert-Throws { & (Get-Module WindowsFileRewrite.Common) { param($Path) Complete-FileMove -Path $Path } $file.Path } -MessagePattern 'still holds data'
             Assert-True ((Test-Path -LiteralPath $file.Path) -and (Test-Path -LiteralPath "$($file.Path).fresh"))
         }
