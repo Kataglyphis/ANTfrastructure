@@ -113,4 +113,15 @@ _holds media "${S}/01-core/vk-env.sh" "media's mount hides the baked copy, so it
 _holds toolchain "${S}/02-toolchain/vk.sh" "media runs the baked script"
 _lacks media "${S}/02-toolchain/vk.sh" "media mounts no 02-toolchain"
 
+t_case "a COPY with an ARG brings a folder per value, and the files of each one count"
+for lib in one two; do
+  _put "${S}/03-media/build/${lib}/android/build.sh" "apply ${lib}/fix-${lib}.patch"
+  _put "${S}/patches/${lib}/fix-${lib}.patch" 'a patch'
+done
+_put linux/Dockerfile.android 'FROM sdk' "COPY ${S}/03-media/build/\${LIB}/android /opt/a" \
+  "RUN --mount=type=bind,source=${S}/patches,target=/opt/scripts/patches,ro bash /opt/a/build.sh"
+_regenerate
+_holds android "${S}/patches/one/fix-one.patch" "the first value's script names it"
+_holds android "${S}/patches/two/fix-two.patch" "the last value's script names it"
+
 t_summary

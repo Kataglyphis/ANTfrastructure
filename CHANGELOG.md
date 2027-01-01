@@ -23,6 +23,18 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+## 2027-01-01 — The Android libraries build side by side
+
+- The five library stages of `Dockerfile.android` shared one locked apt folder, so each waited for the whole build of the one
+  before it. The stage took 40 minutes on amd64, with the processors at 25 % on average. Each library has its own folder now
+  ([docs](docs/build-resource-monitoring.md#steps-that-share-a-locked-cache-mount-build-in-turn)).
+
+## 2027-01-01 — The Android stage gets the patches of every library again
+
+- `Dockerfile.android` copies `build/${ANDROID_LIB}/android`. `context_closure.py` put the folders of all libraries under one
+  name and followed the scripts of the last one only, so three patches of LiteRT and ONNX Runtime were missing from the
+  context. The image rebuild stopped there with `patch file not found`. Each value now keeps its own folder.
+
 ## 2026-12-31 — The test runner fills the machine it runs on
 
 - `ctest-run.sh --jobs auto` picks the number of tests at a time from the cores and the free memory, so the same command is

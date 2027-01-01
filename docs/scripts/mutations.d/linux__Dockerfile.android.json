@@ -70,5 +70,13 @@
   "replace": "",
   "test": "bash linux/scripts/tests/test-opencv-version-pin.sh",
   "why": "an ARG not exported into the stage ENV never reaches android-dispatch.sh, so the script sees no pin"
+ },
+ {
+  "id": "lib.android-apt-lock-per-library",
+  "target": "linux/Dockerfile.android",
+  "find": "LABEL kataglyphis.step=android-litert\nRUN --mount=type=secret,id=asset_mirror,required=false --mount=type=bind,source=linux/scripts/01-core/apply-patch.sh,target=/opt/scripts/core/apply-patch.sh,ro \\\n    --mount=type=bind,source=linux/scripts/patches,target=/opt/scripts/patches,ro \\\n    --mount=type=bind,from=android-genai-inputs,target=/opt/scripts/genai,ro \\\n    --mount=type=cache,target=/var/cache/apt,sharing=locked,id=apt-cache-${TARGET_ARCH}-${ANDROID_LIB} ",
+  "replace": "LABEL kataglyphis.step=android-litert\nRUN --mount=type=secret,id=asset_mirror,required=false --mount=type=bind,source=linux/scripts/01-core/apply-patch.sh,target=/opt/scripts/core/apply-patch.sh,ro \\\n    --mount=type=bind,source=linux/scripts/patches,target=/opt/scripts/patches,ro \\\n    --mount=type=bind,from=android-genai-inputs,target=/opt/scripts/genai,ro \\\n    --mount=type=cache,target=/var/cache/apt,sharing=locked,id=apt-cache-${TARGET_ARCH}-onnxruntime ",
+  "test": "bash linux/scripts/tests/test-parallel-stage-locks.sh",
+  "why": "one apt folder for all libraries made them build in turn, with one of 32 cores busy"
  }
 ]
