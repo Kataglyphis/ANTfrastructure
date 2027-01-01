@@ -40,6 +40,7 @@ printf 'build-start %s\n' "${v}" >> "${EVENTS}"
 env | grep -E '^(CHAIN_ARCHES|CHAIN_FROM_STAGE|CHAIN_PUSH|CROSS_RUNTIME_DEFER_PUBLISH|CROSS_RUN_ID|CROSS_VARIANT|CHAIN_LOG)=' | sort > "${FLOW}/env.${v}"
 aw="BUILD_AWAIT_${v}"; [ -z "${!aw:-}" ] || await "${!aw}"
 rmdir "${FLOW}/building"
+[ "${v}" != latest ] || printf '[INFO] [runtime-push] arch=sdk-%s queued epoch=1700000000 tag=x\n' "${CHAIN_ARCHES}" >> "${CHAIN_LOG}"
 printf 'build-end %s\n' "${v}" >> "${EVENTS}"
 rc="BUILD_RC_${v}"; exit "${!rc:-0}"
 EOF
@@ -82,6 +83,7 @@ cat > "${W}/bin/driver" <<'EOF'
 #!/usr/bin/env bash
 source "${FAMILY_RUN}"
 FR_SELF="${STUBS}/stub-upload" FR_CHAIN_LATEST="${STUBS}/stub-build" FR_CHAIN="${STUBS}/stub-chain" FR_POLL=0.1
+_disk_guard_drop_layers_since() { printf 'drop-layers %s\n' "$1" >> "${EVENTS}"; }
 fr_main --run "$@"
 EOF
 cat > "${W}/bin/starter" <<'EOF'
@@ -153,6 +155,8 @@ t_assert_grep "${FLOW}/index-args.nvidia" ":latest-nvidia --target-arches ${NV_A
 t_assert_grep "${FLOW}/index-args.rocm" ":latest-rocm --target-arches amd64 --manifest-only --push run=${STAMP}-rocm$"
 t_assert_eq "3" "$(t_count_lines "${STATE}/latest.digests" 0)" "the gated digests are pinned"
 
+t_assert_no_grep "${EVENTS}" '^drop-layers' "only a split run clears between builds"
+
 t_case "each build gets its variant's arches, first stage, push choice and run id"
 t_assert_grep "${FLOW}/env.latest" '^CHAIN_ARCHES=amd64,arm64,riscv64$'
 t_assert_grep "${FLOW}/env.latest" '^CHAIN_FROM_STAGE=base$'
@@ -182,6 +186,30 @@ t_assert_grep "${FLOW}/env.nvidia" '^CHAIN_ARCHES=arm64$'
 t_assert_grep "${FLOW}/env.nvidia" "^CROSS_RUN_ID=${STAMP}-nvidia$"
 t_assert_grep "${EVENTS}" '^drop .*:latest-nvidia-amd64$'
 t_assert_no_grep "${EVENTS}" '^drop .*-arm64' "the index still reads the last wrapper"
+t_assert_eq "3" "$(grep -c -E -e '^drop-layers [0-9]+$' "${EVENTS}")" "each build's own layers go"
+t_assert_ok _lt "$(_at "drop-layers [0-9]+")" "$(_at "build-start nvidia" last)"
+
+t_case "a split :latest arch drops what it made after its sdk, which later arches and variants read"
+flow split-latest BUILD_RC_nvidia=1 -- --split-arches
+t_assert_eq "3" "$(grep -c -x -e 'drop-layers 1700000000' "${EVENTS}")"
+
+t_case "a run that stopped goes on: an uploaded build is skipped, a failed one is built again under fresh pins"
+flow resume BUILD_RC_rocm=1 -- --from-variant nvidia --split-arches
+t_assert_eq "1" "${RC}"
+printf 'amd64 sha256:old\n' > "${STATE}/rocm.amd64.digests"
+flow resume -- --from-variant nvidia --split-arches
+t_assert_eq "0" "${RC}" "$(_tail)"
+t_assert_eq "build-start rocm" "$(grep -e '^build-start' "${EVENTS}")"
+t_assert_no_grep "${EVENTS}" '^(push-start|index-start) nvidia'
+t_assert_eq "green" "$(cat "${STATE}/verdict")"
+
+t_case "a build whose upload failed is uploaded again, not built again"
+flow reupload PUSH_RC_rocm=1 -- --from-variant rocm --split-arches
+t_assert_eq "1" "${RC}"
+flow reupload -- --from-variant rocm --split-arches
+t_assert_eq "0" "${RC}" "$(_tail)"
+t_assert_no_grep "${EVENTS}" '^build-start'
+t_assert_eq "1" "$(grep -c -e '^index-start rocm' "${EVENTS}")"
 
 t_case "an upload that fails after a later green build still makes the verdict red"
 flow late-red 'PUSH_AWAIT_latest=build-end rocm' PUSH_RC_latest=1
@@ -287,6 +315,16 @@ for _addon in "${_switches[@]}"; do
   t_assert_grep "${CALLS}" "^systemd-run .*-E ${_addon} .*family-run.sh --run "
   t_assert_contains "${OUT}" "--env ${_addon}" "the plan names the switch"
 done
+mkdir -p "${W}/stopped"
+: > "${W}/stopped/pushed.rocm.amd64"
+echo 0 > "${W}/stopped/upload-rocm.amd64.rc"
+DRIVER="${W}/bin/starter" flow start-nothing -- --from-variant rocm --split-arches --resume "${W}/stopped"
+t_assert_contains "${RC} ${OUT}" "no run left its history there"
+t_assert_no_grep "${CALLS}" '^systemd-run'
+echo start > "${W}/stopped/history.log"
+DRIVER="${W}/bin/starter" flow start-resume -- --from-variant rocm --split-arches --resume "${W}/stopped"
+t_assert_contains "${OUT}" "rocm.amd64: uploaded before the stop, skipped"
+t_assert_grep "${CALLS}" "CHAIN_FAMILY_STATE=${W}/stopped "
 DRIVER="${W}/bin/starter" flow start-refused PREPARE_RC=5
 t_assert_eq "5" "${RC}" "a refused prepare is the start's exit code"
 t_assert_no_grep "${CALLS}" '^systemd-run'
@@ -325,8 +363,10 @@ t_assert_eq "amd64 sha256:a arm64 sha256:b" "$(tr '\n' ' ' < "${FR_STATE}/latest
 
 t_case "a retry ships only what the chain gated: a moved wrapper is refused before any push"
 : > "${W}/up/calls"
+: > "${FR_STATE}/green.latest"
 D_AMD64=sha256:moved _upload
 t_assert_eq "3" "${RC}"
+t_assert_fails test -e "${FR_STATE}/green.latest"
 t_assert_eq "" "$(cat "${W}/up/calls")"
 
 t_case "a missing wrapper or a refused image-env gate pushes nothing"

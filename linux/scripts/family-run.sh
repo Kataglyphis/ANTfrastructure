@@ -8,6 +8,8 @@ FR_REPO="$(cd "${FR_SCRIPTS}/../.." && pwd)"
 source "${FR_SCRIPTS}/01-core/artifact-common.sh"
 # shellcheck source=linux/scripts/01-core/chain-lifecycle.sh
 source "${FR_SCRIPTS}/01-core/chain-lifecycle.sh"
+# shellcheck source=linux/scripts/01-core/disk-guard.sh
+source "${FR_SCRIPTS}/01-core/disk-guard.sh"
 # The :latest profile: arches, first stage, the shared worktree and the family unit.
 # shellcheck source=linux/scripts/chain-latest.env
 source "${FR_SCRIPTS}/chain-latest.env"
@@ -19,7 +21,7 @@ FR_CHAIN="${FR_SCRIPTS}/build-cross-chain.sh"
 FR_MANIFEST="${FR_SCRIPTS}/build-runtime-manifest.sh"
 FR_POLL=30
 FR_SIBLING_WAIT_MAX=21600
-FR_MODE=start FR_FROM=latest FR_PUSH=1 FR_DRY=0 FR_SPLIT=0 FR_VARIANT=""
+FR_MODE=start FR_FROM=latest FR_PUSH=1 FR_DRY=0 FR_SPLIT=0 FR_VARIANT="" FR_RESUME=""
 FR_STATE="${CHAIN_FAMILY_STATE:-}"
 FR_FAILED=""
 FR_ADDONS_FAILED=""
@@ -29,7 +31,7 @@ declare -A FR_UP_SEEN=()
 
 fr_usage() {
   cat <<'EOF'
-Usage: family-run.sh [--from-variant latest|nvidia|rocm] [--split-arches] [--no-push] [--dry-run]
+Usage: family-run.sh [--from-variant latest|nvidia|rocm] [--split-arches] [--resume DIR] [--no-push] [--dry-run]
 
 Builds :latest, then nvidia, then rocm, one build at a time, as the user unit CHAIN_FAMILY_UNIT
 in the chain worktree (chain-latest.env). Each green variant uploads beside the next build.
@@ -39,7 +41,10 @@ in the chain worktree (chain-latest.env). Each green variant uploads beside the 
                    registry's shared sdk, so it needs CROSS_NO_PUSH_FORCE=1
   --from-variant V Resume at V after a failure; the chain re-checks the shared ancestry
   --split-arches   Build one arch at a time, for a disk that cannot hold a variant's arches at once;
-                   each arch uploads beside the next build, the index follows the last one
+                   each arch uploads beside the next build, the index follows the last one; the layers
+                   only that arch needs leave BuildKit's store before the next build
+  --resume DIR     Go on in the state directory of a stopped run, with that run's other options: an uploaded
+                   build is skipped, and a green one is only uploaded
   --run            Internal: the unit's body
   --upload V --state DIR
                    Internal, and the retry of a failed upload: push V's gated wrappers, then its index
@@ -50,12 +55,13 @@ EOF
 fr_parse() {
   while [ "$#" -gt 0 ]; do
     case "$1" in
-      --from-variant|--upload|--state)
+      --from-variant|--upload|--state|--resume)
         [ "$#" -ge 2 ] || { fr_usage >&2; exit 2; }
         case "$1" in
           --from-variant) FR_FROM="$2" ;;
           --upload) FR_MODE=upload; FR_VARIANT="$2" ;;
           --state) FR_STATE="$2" ;;
+          --resume) FR_RESUME="$2" FR_STATE="$2" ;;
         esac
         shift 2 ;;
       --no-push) FR_PUSH=0; shift ;;
@@ -136,6 +142,7 @@ fr_validate() {
   if [ -n "${CROSS_VARIANT:-}" ] || [ "${ENABLE_NVIDIA:-false}" = true ] || [ "${ENABLE_AMD:-false}" = true ]; then
     err "family-run.sh sets CROSS_VARIANT per build; unset CROSS_VARIANT, ENABLE_NVIDIA and ENABLE_AMD"
   fi
+  [ -z "${FR_RESUME}" ] || [ -s "${FR_RESUME}/history.log" ] || err "--resume ${FR_RESUME}: no run left its history there"
   [ "${CROSS_VERIFY_ANCESTRY:-1}" = 1 ] || err "family-run.sh keeps the ancestry checks; unset CROSS_VERIFY_ANCESTRY"
   local v
   [ "${FR_PUSH}" = 0 ] && [ "${CROSS_NO_PUSH_FORCE:-0}" != 1 ] || return 0
@@ -148,6 +155,7 @@ fr_print_plan() {
   local v image
   echo "family-run plan ($(fr_push_flag); one build at a time)"
   for v in $(fr_units); do
+    if fr_uploaded "${v}"; then echo "  ${v}: uploaded before the stop, skipped"; continue; fi
     image="$(fr_ask "${v}" cross_final_image_tag)"
     echo "  ${v}: ${image}, arches $(fr_arches "${v}"), from-stage $(fr_from_stage "${v}")"
     echo "    build:  CROSS_VARIANT=$(fr_cross_variant "${v}") CHAIN_PUSH=$(fr_push_flag) CROSS_RUNTIME_DEFER_PUBLISH=${FR_PUSH} bash linux/scripts/chain-latest.sh --run"
@@ -199,6 +207,21 @@ fr_start_upload() {
   FR_UP_VARIANTS+=("${v}")
   FR_UP_PIDS+=("$!")
   fr_note upload-start "${v}" "pid $! log ${FR_STATE}/upload-${v}.log"
+}
+
+# <unit>: 0 when this run uploaded it before it stopped, with the index where the unit ships one.
+fr_uploaded() { [ -e "${FR_STATE}/pushed.$1" ] && [ "$(cat "${FR_STATE}/upload-$1.rc" 2>/dev/null)" = 0 ] || return 1; }
+
+# <unit>: a new build has a new digest, so neither the old pins nor an old verdict may meet it.
+fr_forget() { rm -f "${FR_STATE}"/{pushed.,green.,index-wait.}"$1" "${FR_STATE}/upload-$1.rc" "${FR_STATE}/$1.digests"; }
+
+# <unit> <build start>: no later build reads what this one made after its sdk, and the registry has those stages. A variant's chain starts after the sdk.
+fr_drop_layers() {
+  local since="$2"
+  [ "${FR_SPLIT}${FR_PUSH}" = 11 ] || return 0
+  [ "$(fr_variant "$1")" != latest ] \
+    || since="$(sed -n "s/^.*\[runtime-push\] arch=sdk-${1#*.} queued epoch=\([0-9]*\).*/\1/p" "${FR_STATE}/build-$1.log" | tail -n 1)"
+  _disk_guard_drop_layers_since "${since}"
 }
 
 # Each finished upload's verdict, recorded once.
@@ -289,16 +312,25 @@ fr_verdict() {
 }
 
 fr_cmd_run() {
-  local v rc units
+  local v rc units started
   fr_validate
   cd "${FR_REPO}"
   [ -n "${FR_STATE}" ] || FR_STATE="${FR_REPO}/logs/family-run/$(date +%Y%m%d-%H%M%S)"
   mkdir -p "${FR_STATE}"
+  rm -f "${FR_STATE}/verdict"
   trap 'fr_on_signal TERM' TERM
   trap 'fr_on_signal INT' INT
   units="$(fr_units)" || { fr_fail "the arches did not resolve"; fr_verdict; return; }
   fr_note start - "builds $(printf '%s' "${units}" | tr '\n' ' ') $(fr_push_flag)"
   for v in ${units}; do
+    if fr_uploaded "${v}"; then fr_note skip "${v}" "uploaded before the stop"; continue; fi
+    if [ -e "${FR_STATE}/green.${v}" ]; then
+      fr_note reuse "${v}" "built and gated before the stop; only its upload runs"
+      rm -f "${FR_STATE}/upload-${v}.rc"
+      fr_start_upload "${v}"
+      continue
+    fi
+    fr_forget "${v}"
     fr_arches "${v}" > "${FR_STATE}/${v}.arches" || { fr_fail "the arches of ${v} did not resolve"; break; }
     fr_before_build "${v}"
     if [ -n "${FR_FAILED}" ]; then
@@ -307,13 +339,17 @@ fr_cmd_run() {
     fi
     fr_note build-start "${v}" "log ${FR_STATE}/build-${v}.log"
     rc=0
+    started="$(date +%s)"
     fr_build "${v}" || rc=$?
     if [ "${rc}" -ne 0 ]; then
       fr_fail "build ${v} rc=${rc} (log ${FR_STATE}/build-${v}.log)"
       break
     fi
     fr_note build-green "${v}" "gated wrappers are local"
-    [ "${FR_PUSH}" = 0 ] || fr_start_upload "${v}"
+    [ "${FR_PUSH}" = 1 ] || continue
+    : > "${FR_STATE}/green.${v}"
+    fr_start_upload "${v}"
+    fr_drop_layers "${v}" "${started}"
   done
   fr_wait_uploads
   fr_verdict
@@ -371,7 +407,8 @@ fr_cmd_upload() {
   export CROSS_RUN_ID
   arches="$(cat "${FR_STATE}/${v}.arches")"
   if [ -e "${FR_STATE}/pushed.${v}" ] && ! fr_ships_index "${v}"; then log "[family] ${v} is already uploaded"; return 0; fi
-  fr_pin_digests "${v}" "${image}" || return 3
+  # Without its wrapper a resumed run has to build the unit again.
+  fr_pin_digests "${v}" "${image}" || { rm -f "${FR_STATE}/green.${v}"; return 3; }
   for arch in $(arch_list_to_words "${arches}"); do
     runtime_image_env_gate "${image}-${arch}" "${arch}" || { warn "[family] image-env gate refused ${image}-${arch}"; return 4; }
     runtime_push_tag "${image}-${arch}" || { warn "[family] push of ${image}-${arch} failed"; return 1; }
@@ -397,7 +434,7 @@ fr_cmd_start() {
   fr_validate
   fr_print_plan
   tree="$(bash "${FR_CHAIN_LATEST}" --prepare | tail -n 1)" || exit $?
-  state="${tree}/logs/family-run/$(date +%Y%m%d-%H%M%S)"
+  state="${FR_RESUME:-${tree}/logs/family-run/$(date +%Y%m%d-%H%M%S)}"
   bash "${FR_SCRIPTS}/run-user-unit.sh" --unit "${CHAIN_FAMILY_UNIT}" --max "${CHAIN_FAMILY_RUNTIME_MAX}" --dir "${tree}" \
     --env "RUNTIME_GATE_JOBS=${RUNTIME_GATE_JOBS}" --env "RUNTIME_EARLY_GATES=${RUNTIME_EARLY_GATES}" \
     --env "CHAIN_FAMILY_STATE=${state}" --env "CROSS_NO_PUSH_FORCE=${CROSS_NO_PUSH_FORCE:-0}" "${CHAIN_ADDON_ENV[@]}" \

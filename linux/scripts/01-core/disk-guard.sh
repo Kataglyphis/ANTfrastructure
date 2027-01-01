@@ -323,6 +323,21 @@ _disk_guard_buildkit_prune() {
   fi
 }
 
+# <epoch>: drops the layer cache made since then; cache mounts and records in use stay. Always 0. See docs/family-run.md#a-disk-too-small-for-all-arches
+_disk_guard_drop_layers_since() {
+  local since="${1:-}" ids before id
+  local -a filters=()
+  _disk_guard_positive_integer "${since}" || { _disk_guard_warn "[disk-buildkit] no start time for the finished build; its layers stay"; return 0; }
+  ids="$(_disk_guard_du_json --filter type==regular | jq -r --argjson since "${since}" \
+    '.[] | select((.inUse | not) and ((.createdAt | sub("\\.[0-9]+"; "") | fromdateiso8601) >= $since)) | .id' 2>/dev/null)" \
+    || { _disk_guard_warn "[disk-buildkit] the store's records do not read; the finished build's layers stay"; return 0; }
+  for id in ${ids}; do filters+=(--filter "id==${id}"); done
+  [ "${#filters[@]}" -gt 0 ] || return 0
+  before="$(_disk_guard_regular_usage)"
+  _disk_guard_buildctl prune "${filters[@]}" >/dev/null 2>&1 || _disk_guard_warn "[disk-buildkit] the prune of the finished build's layers failed"
+  _disk_guard_log "[disk-buildkit] dropped the finished build's layers: ${before} -> $(_disk_guard_regular_usage)"
+}
+
 # "<n> record(s), <x> GiB" of the store's layer cache, "?" when the store cannot be read.
 _disk_guard_regular_usage() {
   local u
