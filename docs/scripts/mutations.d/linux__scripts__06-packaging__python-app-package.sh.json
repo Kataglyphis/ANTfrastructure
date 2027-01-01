@@ -42,7 +42,7 @@
  {
   "id": "packaging.python-deb-gzip",
   "target": "linux/scripts/06-packaging/python-app-package.sh",
-  "find": "dpkg-deb --root-owner-group -Zgzip --build \"${root}\"",
+  "find": "dpkg-deb --root-owner-group -Zgzip -z6 --build \"${root}\"",
   "replace": "dpkg-deb --root-owner-group --build \"${root}\"",
   "test": "bash linux/scripts/tests/test-python-app-package-licenses.sh",
   "why": "A real Python DEB must retain gzip control and payload archives for older dpkg."

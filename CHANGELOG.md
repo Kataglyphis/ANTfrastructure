@@ -23,6 +23,31 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+## 2027-01-01 — The Windows image builds IREE's core package itself
+
+- `Build-IreeFromSource.ps1` builds `iree-base-core` before the compiler that requires it since 3.15. Before, pip took a
+  PyPI build of it, and the app environment, which installs without dependencies, had none. The Linux half is #1273.
+- `dacite` and `pluggy`, which it requires, have pins, and `Build-TorchApp.ps1` copies them into the app environment.
+
+## 2027-01-01 — A model for search by meaning can be released
+
+- `release_data_item.py` knows the kind `text-embedding`: the archive, the licence files, the metadata and the contract, without
+  packages or a loose checkpoint ([data-repositories.md](docs/data-repositories.md#check-the-exact-payload)).
+- The check after a publication read a release's title as `title`, but GitHub sends it as `name`. So it failed on the first
+  release it met, which was complete. The tests had the same wrong field.
+
+## 2027-01-01 — The Android libraries build side by side
+
+- The five library stages of `Dockerfile.android` shared one locked apt folder, so each waited for the whole build of the one
+  before it. The stage took 40 minutes on amd64, with the processors at 25 % on average. Each library has its own folder now
+  ([docs](docs/build-resource-monitoring.md#steps-that-share-a-locked-cache-mount-build-in-turn)).
+
+## 2027-01-01 — The Android stage gets the patches of every library again
+
+- `Dockerfile.android` copies `build/${ANDROID_LIB}/android`. `context_closure.py` put the folders of all libraries under one
+  name and followed the scripts of the last one only, so three patches of LiteRT and ONNX Runtime were missing from the
+  context. The image rebuild stopped there with `patch file not found`. Each value now keeps its own folder.
+
 ## 2026-12-31 — The test runner fills the machine it runs on
 
 - `ctest-run.sh --jobs auto` picks the number of tests at a time from the cores and the free memory, so the same command is
@@ -51,38 +76,6 @@
   1.29.2, and the prepared patch is gone.
 - 91 and 162 stay local: NVIDIA does not support GCC 16 for DeepStream, and DeepStream#174 is closed.
 - WM44 waits for x265 alone: the owner accepted its contributor agreement by e-mail.
-
-## 2026-12-31 — Three waits leave the Linux chain
-
-- Installing one target package took about 55 s on arm64 and riscv64, because each apt query parsed the lists of
-  every arch again. In the full build of 2026-12-20, `ffmpeg/install-deps` ran 24 minutes on arm64 and 79 seconds on
-  amd64. `_cross_apt` keeps apt's parsed index on the cache mount.
-- The compiler stage waited 134 s for gpg's first contact with the key server, on 2026-12-20 and on 2026-12-31. GCC's
-  signing keys now come over plain HTTPS, and gpg's own fetch is the fallback. The accepted fingerprints are unchanged.
-- The watch over the WSL disk's piece list held its caller for the full 120 s, and the chain then warned that it had not
-  started, although it ran. Its log redirect handed the caller's pipes to the watch. The watch now writes its log itself.
-- GCC compiled on 15 of 32 cores: the cap reserved 2500 MB per job, while 14 compilers together used 9.1 GB at most. It
-  is 1200 now, which gives 31 jobs there.
-- LLVM compiled with 9 jobs, because the cap reserved 3500 MB for each. The largest files of Clang need 1.75 GB each, so the
-  cap is 2000 now and gives 19 jobs.
-- ONNX Runtime GenAI announced 6 jobs and compiled one file at a time, in every image: its `build.py` calls `cmake --build`
-  without a job count. `detect_jobs` now exports `CMAKE_BUILD_PARALLEL_LEVEL` as well.
-- The native GenAI build also compiled GenAI's own tests and benchmark, which no image runs or ships. Both are off now, as
-  they already were in the cross builds.
-- IREE compiled with 9 jobs for 194 minutes, because it took torch's estimate of 4096 MB per job. Its compilers average
-  1.3 GB at most, so it counts 2500 MB now, which gives 15 jobs on the build host.
-- `Repair-WslDisk.ps1 -Maintain` stopped with Windows error 665 on a piece list of 100 %: freeing a block needs room in that
-  list. It now rewrites a full list before it frees anything.
-- `Repair-WslDisk.ps1 -Renew` moves the WSL disk into a new file, region by region. It is the cure without a restart for a
-  compaction that hangs inside Windows (error 809), which affects that one file only.
-- `family-run.sh --split-arches` no longer writes the local stage export. One media export made 350,000 pieces in 35 minutes,
-  filled the piece list of the WSL disk and ended a build of ten hours.
-- The `web-lane-tools` step waited nine minutes on amd64 and arm64, where it builds nothing. It asked sccache for statistics
-  without a running server, and in BuildKit a closed local port lets a connection hang for 134 s instead of refusing it.
-- IREE's source came with a second LLVM, nested in torch-mlir, which took most of four minutes per build. Only the top-level
-  submodules come now, eight at a time, as on Windows.
-- ONNX Runtime for Android no longer compiles its own test programs, which no image runs or ships.
-- `-Renew` flushes the old file before it checks that the file is empty, because a write still in the cache has no blocks yet.
 
 ## 2026-12-31 — The dartdoc guide parser moves to markdown-it-py 4.4.0
 

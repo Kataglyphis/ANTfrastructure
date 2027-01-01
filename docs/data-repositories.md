@@ -86,13 +86,14 @@ Payload copies made from dirty or replaced files fail instead. Ignored build out
 
 The tag must match `<name>-v[1-9][0-9]*`. Its item name must be a safe family name.
 The metadata name must match it. An asset's integer `version` must equal `N`, and booleans do not count.
-A detector has no metadata `version`. A GenAI model's integer `release` must equal `N`.
+A detector has no metadata `version`. A GenAI model's integer `release` must equal `N`. So must that of an embedding model.
 Any other model `release`, when present, must also be an integer equal to `N`.
 
 | Item | Exact files besides `SHA256SUMS` |
 | --- | --- |
 | Detector | `spec.file`, `upstream.checkpoint.file`, `<name>.LICENSE`, `<name>.NOTICE`, `<name>.model.json`, `<name>.contract.tar.gz` |
 | GenAI | `spec.file`, `<name>.LICENSE`, `<name>.NOTICE`, `<name>.model.json`, `<name>.contract.tar.gz`, `<package>_<release>_all.deb`, `<package>-<release>-x86_64.flatpak`, `<package>-<release>-aarch64.flatpak` |
+| Embedding | `spec.file`, `<name>.LICENSE`, `<name>.NOTICE`, `<name>.model.json`, `<name>.contract.tar.gz` |
 | Asset | `<name>.tar.xz`, `<name>.asset.json` |
 
 GenAI package names come from `package.name` and `release`. Its transformed outputs gain no invented metadata hash.

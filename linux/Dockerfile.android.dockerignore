@@ -47,5 +47,8 @@
 !linux/scripts/06-packaging/web-lane-tools.sh
 !linux/scripts/patches/binaryen/001-gcc16-directory-iterator-stub.patch
 !linux/scripts/patches/generate-patches.sh
+!linux/scripts/patches/litert/003-cpuinfo-l2-count.patch
+!linux/scripts/patches/onnxruntime/001-android-gradle-agp8-compat.patch
+!linux/scripts/patches/onnxruntime/005-cpuinfo-l2-count.patch
 !shared/upstream/llguidance
 **/__pycache__

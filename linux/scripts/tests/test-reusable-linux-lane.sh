@@ -94,6 +94,12 @@ t_assert_contains "$(grep -F 'Run Python tests|' "${EXTRA}")" \
   '-e PYTHON_COVERAGE_EXTRA=${{ inputs.coverage-extra }}' \
   "a declared input with no test-step forwarding measures no extra tree"
 
+t_case "a compiler cache reaches the tests and the packaging, and is off unless the caller names a key"
+t_assert_eq "string|false|" "$(_input_meta compiler-cache-key)"
+for step in 'Run Python tests' 'Packaging application'; do
+  t_assert_contains "$(grep -F "${step}|" "${EXTRA}")" '${{ steps.compiler-cache.outputs.docker-args }}' "${step} compiles without the cache"
+done
+
 t_case "host GPU runtime is an explicit packaging-only opt-in"
 t_assert_eq "boolean|false|false" "$(_input_meta host-gpu-runtime)"
 t_assert_eq "string|false|" "$(_input_meta gpu-artifact-label)"

@@ -24,6 +24,7 @@ Add a file to `changelog.d/` in the same commit as the change. Its name is the d
 - In the hub the heading starts with the date. An app may also use a group such as `# Added`: all its lists come together
   under one heading.
 - A link starts with `../`, as the file lies one folder down.
+- A repository that ignores `*.d` (compiler dependency files) lists `!/changelog.d/` after it, or git never sees the folder.
 
 The doc-links gate checks the name, the heading and the links. Look at the whole changelog with your entry in it:
 
