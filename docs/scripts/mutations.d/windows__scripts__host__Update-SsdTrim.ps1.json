@@ -1,0 +1,34 @@
+[
+ {
+  "id": "host.ssd-trim-never-defragments",
+  "target": "windows/scripts/host/Update-SsdTrim.ps1",
+  "find": "\"$Drive /L /U /V\"",
+  "replace": "\"$Drive /D /U /V\"",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Host.SsdTrim.Tests.ps1 -ResultFile logs/ssd-trim-mutation.json",
+  "why": "a defrag of the WSL disk beside a build fills its piece list"
+ },
+ {
+  "id": "host.ssd-trim-same-command",
+  "target": "windows/scripts/host/Update-SsdTrim.ps1",
+  "find": "if ($task.Definition.Actions.Item(1).Arguments -cne (Get-RetrimArgument)) { throw",
+  "replace": "if ($false) { throw",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Host.SsdTrim.Tests.ps1 -ResultFile logs/ssd-trim-mutation.json",
+  "why": "a changed task would run any defrag command as SYSTEM"
+ },
+ {
+  "id": "host.ssd-trim-failure-red",
+  "target": "windows/scripts/host/Update-SsdTrim.ps1",
+  "find": "    if ($Task.LastTaskResult -ne 0) { throw (Get-RetrimReport -Task $Task) }\n",
+  "replace": "",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Host.SsdTrim.Tests.ps1 -ResultFile logs/ssd-trim-mutation.json",
+  "why": "a cancelled re-TRIM must not read as done"
+ },
+ {
+  "id": "host.ssd-trim-budget-stops",
+  "target": "windows/scripts/host/Update-SsdTrim.ps1",
+  "find": "{ $Task.Stop(0); throw",
+  "replace": "{ throw",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Host.SsdTrim.Tests.ps1 -ResultFile logs/ssd-trim-mutation.json",
+  "why": "the re-TRIM would run on beside the next build"
+ }
+]

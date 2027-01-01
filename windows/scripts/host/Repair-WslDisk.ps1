@@ -137,20 +137,6 @@ function Test-WslBusy {
     return $LASTEXITCODE -ne 1
 }
 
-function Install-DefragTask {
-    param([string]$Path, [string]$ReaderSid)
-    Assert-HostAdministrator -Message 'Run -Install once from an elevated PowerShell 7.'
-    $definition = New-WslHostTask
-    # -Apply ends the defrag at its time budget, which the maintenance worker's task forbids.
-    $definition.Settings.AllowHardTerminate = $true
-    $definition.Settings.ExecutionTimeLimit = 'PT24H'
-    $action = $definition.Actions.Item(1)
-    $action.Path = Join-Path ([Environment]::SystemDirectory) 'defrag.exe'
-    $action.Arguments = Get-DefragArgument -Path $Path
-    $task = Register-WslHostTask -Name $script:TaskName -Definition $definition -ReaderSid $ReaderSid
-    Write-Host "Installed $($task.Path): $($action.Path) $($action.Arguments)"
-}
-
 function Get-DefragTask {
     param([string]$Path)
     $task = Get-WslHostTask -Name $script:TaskName
@@ -292,7 +278,7 @@ function Assert-VhdxReady {
 if (-not $VhdxPath) { $VhdxPath = Get-WslDefaultVhdx }
 Assert-VhdxReady -Path $VhdxPath -Mode $PSCmdlet.ParameterSetName
 switch ($PSCmdlet.ParameterSetName) {
-    'Install' { Install-DefragTask -Path $VhdxPath -ReaderSid $ReaderSid }
+    'Install' { Install-DefragExeTask -Name $script:TaskName -Arguments (Get-DefragArgument -Path $VhdxPath) -ReaderSid $ReaderSid }
     'Apply' { Invoke-WslDiskRepair -Path $VhdxPath -BudgetMinutes $BudgetMinutes }
     'Maintain' {
         Invoke-WslDiskMaintenance -Path $VhdxPath -TargetPercent $TargetPercent -BudgetMinutes $BudgetMinutes -BackupDir $LogDir -CheckScript (Join-Path $PSScriptRoot '..\..\..\linux\host-config\check-wsl-root.sh' -Resolve)

@@ -168,3 +168,17 @@ pwsh -File windows\scripts\host\Restart-WslService.ps1 -Apply     # no elevation
 
 `-Apply` restarts nothing while WSL answers. After a restart, attach extra disks again and look for errors:
 `cat /sys/fs/ext4/*/errors_count` must print only zeros.
+
+## The SSD gets slow after many builds
+
+**Cause.** An SSD writes fast only into blocks that it knows are free. Windows tells it while files go, and again once a
+week, after its defrag. A build cancels that weekly task before it gets there, so blocks stay unreported for weeks.
+
+**Fix.** Report all free blocks again between two builds. Install the task once from an elevated PowerShell 7. It can
+only re-TRIM the system drive, never defragment it:
+
+```powershell
+pwsh -File windows\scripts\host\Update-SsdTrim.ps1 -Install   # once, elevated
+pwsh -File windows\scripts\host\Update-SsdTrim.ps1 -Apply     # no elevation
+pwsh -File windows\scripts\host\Update-SsdTrim.ps1            # when it last ran, and how that ended
+```
