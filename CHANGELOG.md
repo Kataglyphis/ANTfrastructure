@@ -56,6 +56,10 @@
   is 1200 now, which gives 31 jobs there.
 - LLVM compiled with 9 jobs, because the cap reserved 3500 MB for each. The largest files of Clang need 1.75 GB each, so the
   cap is 2000 now and gives 19 jobs.
+- ONNX Runtime GenAI announced 6 jobs and compiled one file at a time, in every image: its `build.py` calls `cmake --build`
+  without a job count. `detect_jobs` now exports `CMAKE_BUILD_PARALLEL_LEVEL` as well.
+- The native GenAI build also compiled GenAI's own tests and benchmark, which no image runs or ships. Both are off now, as
+  they already were in the cross builds.
 
 ## 2026-12-31 — The dartdoc guide parser moves to markdown-it-py 4.4.0
 

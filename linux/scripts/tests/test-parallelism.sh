@@ -121,4 +121,21 @@ t_assert_eq "31" "$(_toolchain_jobs build-gcc.sh GCC_BUILD_MB_PER_JOB)" \
 t_assert_eq "19" "$(_toolchain_jobs llvm-cross.sh LLVM_CROSS_MB_PER_JOB)" \
   "3500 MB per job gave 9 compilers; Clang's largest files need 1.75 GB each"
 
+# <JOBS>: the job count a bare `cmake --build` reads after the ONNX Runtime steps' detect_jobs.
+_ort_cmake_level() {
+  (
+    eval "$(t_fn_src "${TESTS_DIR}/../03-media/build/onnxruntime/build/lib/common.sh" detect_jobs)"
+    info() { :; }
+    compute_jobs_with_mem_cap() { printf '7'; }
+    unset CMAKE_BUILD_PARALLEL_LEVEL
+    JOBS="$1"
+    detect_jobs
+    printenv CMAKE_BUILD_PARALLEL_LEVEL
+  )
+}
+
+t_case "the ONNX Runtime steps hand their job count to a bare cmake --build"
+t_assert_eq "6" "$(_ort_cmake_level 6)" "GenAI announced 6 jobs and compiled one file at a time"
+t_assert_eq "7" "$(_ort_cmake_level '')" "a computed count must reach cmake too"
+
 t_summary
