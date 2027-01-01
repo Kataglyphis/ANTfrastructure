@@ -1024,7 +1024,7 @@ Offline is a `SKIP`, never a pass.
 wrapper upload can reset mid-transfer. Only the upload repeats:
 `PUSH_MAX_ATTEMPTS` (default 4) and `PUSH_RETRY_BASE_SECS` (default 15 s).
 
-Before the first attempt, `nerdctl image convert --zstd --oci <tag> <tag>-zstd`,
+The package and wrapper builds pack their layers as zstd themselves, on every core. Before the first attempt, `nerdctl image convert --zstd --oci <tag> <tag>-zstd`,
 a retag and the removal of `<tag>-zstd` turn the tag's remaining gzip layers into zstd, as the cross stages push
 theirs (`CROSS_LAYER_COMPRESSION`, default `zstd`; `gzip` pushes the layers as
 built). The owner chose this on 2026-11-21 from CON99's probe: fresh runners
