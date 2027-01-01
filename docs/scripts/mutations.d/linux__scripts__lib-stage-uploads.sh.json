@@ -46,5 +46,37 @@
   "replace": "",
   "test": "bash linux/scripts/tests/test-stage-uploads.sh -k chain",
   "why": "without the marker the next stage deletes the layout that is still uploading"
+ },
+ {
+  "id": "cross-build.runtime-layouts-only-deferred",
+  "target": "linux/scripts/lib-stage-uploads.sh",
+  "find": "  [ \"${CROSS_RUNTIME_DEFER_PUBLISH:-0}\" = 1 ] || return 1\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-stage-uploads.sh -k runtime",
+  "why": "a wrapper would be published over an android whose upload failed"
+ },
+ {
+  "id": "cross-build.runtime-layouts-respect-image-wheels",
+  "target": "linux/scripts/lib-stage-uploads.sh",
+  "find": "  [ \"${RUNTIME_WHEELS_SOURCE:-auto}\" != image ] || return 1\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-stage-uploads.sh -k runtime",
+  "why": "the operator's choice would be replaced silently"
+ },
+ {
+  "id": "cross-build.runtime-layouts-wait-for-flutter",
+  "target": "linux/scripts/lib-stage-uploads.sh",
+  "find": "    if cross_stage_applies flutter \"${arch}\"; then return 1; fi\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-stage-uploads.sh -k runtime",
+  "why": "riscv64's package names a flutter image that may still be uploading"
+ },
+ {
+  "id": "cross-build.runtime-layouts-match-the-pin",
+  "target": "linux/scripts/lib-stage-uploads.sh",
+  "find": " && [ \"$(oci_layout_digests \"${CROSS_CONTEXT_WORKDIR}/android-${arch}\")\" = \"${pin##*@}\" ] || return 1\n",
+  "replace": " || return 1\n",
+  "test": "bash linux/scripts/tests/test-stage-uploads.sh -k runtime",
+  "why": "the lane would fail later, or package another image than the one pinned"
  }
 ]

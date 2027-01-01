@@ -161,8 +161,15 @@ run_runtime_stage() {
     return 0
   fi
 
-  # The package and the wheels name the android image by registry digest, and the freed layouts count for the gate.
-  stage_uploads_finish || { _chain_status_emit runtime failed; return 1; }
+  # Without the layouts the package and the wheels name the android image by registry digest. docs/stage-uploads.md#the-runtime-stage
+  local _from_layouts=0
+  if stage_uploads_runtime_reads_layouts; then
+    _from_layouts=1
+    export RUNTIME_WHEELS_SOURCE=export
+    log "[stage runtime] packaging from this run's android layouts while they upload"
+  else
+    stage_uploads_finish || { _chain_status_emit runtime failed; return 1; }
+  fi
 
   # A refusal is a stage failure, or the status file keeps claiming the runtime stage is running.
   _chain_runtime_lane_disk_gate || { _chain_status_emit runtime failed; return 1; }
@@ -172,7 +179,8 @@ run_runtime_stage() {
   log "[stage runtime] building package/torch/wrapper + manifest ${FINAL_IMAGE}"
   # Under --no-push, copy from this run's exported android image, not the stale registry tag.
   local _art_root=""
-  if [ "${CROSS_NO_PUSH:-0}" = "1" ] && [ -n "${CROSS_CONTEXT_WORKDIR:-}" ]; then
+  [ "${CROSS_NO_PUSH:-0}" != "1" ] || _from_layouts=1
+  if [ "${_from_layouts}" = 1 ] && [ -n "${CROSS_CONTEXT_WORKDIR:-}" ]; then
     _art_root="${CROSS_CONTEXT_WORKDIR}/android"
     export ARTIFACT_CONTEXT_ROOT="${_art_root}"
     export ARTIFACT_CONTEXT_MODE="oci"

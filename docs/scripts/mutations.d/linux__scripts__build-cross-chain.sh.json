@@ -322,10 +322,26 @@
  {
   "id": "cross-build.stage-upload-runtime-waits",
   "target": "linux/scripts/build-cross-chain.sh",
-  "find": "  stage_uploads_finish || { _chain_status_emit runtime failed; return 1; }\n",
+  "find": "    stage_uploads_finish || { _chain_status_emit runtime failed; return 1; }\n",
   "replace": "",
   "test": "bash linux/scripts/tests/test-no-push-android-pin.sh",
   "why": "the package pulls android by registry digest"
+ },
+ {
+  "id": "cross-build.runtime-layouts-skip-the-wait",
+  "target": "linux/scripts/build-cross-chain.sh",
+  "find": "  if stage_uploads_runtime_reads_layouts; then\n",
+  "replace": "  if false; then\n",
+  "test": "bash linux/scripts/tests/test-no-push-android-pin.sh",
+  "why": "the host idles for the android upload, six times per family run"
+ },
+ {
+  "id": "cross-build.runtime-layouts-export-the-wheels",
+  "target": "linux/scripts/build-cross-chain.sh",
+  "find": "    export RUNTIME_WHEELS_SOURCE=export\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-no-push-android-pin.sh",
+  "why": "the torch RUN would mount an image that is not in the registry yet"
  },
  {
   "id": "cross-build.stage-upload-chain-waits",

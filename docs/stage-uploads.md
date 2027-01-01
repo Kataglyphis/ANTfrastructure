@@ -20,14 +20,29 @@ SHA256.
 
 ## Rules
 
-- The runtime stage waits for every upload. The package build and the wheels name the android image by its registry
-  digest.
+- The runtime stage waits for every upload, except in [a family run](#the-runtime-stage).
 - A failed upload stops the next stage that starts. A stage that is already building still finishes and uploads.
 - A chain that fails still uploads the stages it built, so it can resume after them. An interrupt stops the upload.
 - A layout stays until its upload and [its last reader](linux-cross-builds.md#the-handoff-layouts-lifetime) are done.
 - A stage uploads inline when its layout would not fit beside the disk floor. The estimate is one and a half times
   the parent's layout, or 60 GiB without one.
 - A broken connection is retried like any other push (`PUSH_MAX_ATTEMPTS`). One attempt ends after three hours.
+
+## The runtime stage
+
+The package build and the wheels usually name the android image by its registry digest, so they need its upload. On one
+host that wait took 8 to 10 minutes per image, with an idle CPU.
+
+A build of [`family-run.sh`](family-run.md) does not wait. It packages from the android layout on the disk and exports the
+wheels from the same layout ([`RUNTIME_WHEELS_SOURCE=export`](linux-cross-builds.md#the-wrappers-wheelhouse-two-deliveries)).
+The chain still waits for the uploads before it reports success, and only then does the family publish the image.
+
+The stage waits as before in these cases:
+
+- The chain publishes by itself (`CROSS_RUNTIME_DEFER_PUBLISH` is not 1).
+- `RUNTIME_WHEELS_SOURCE=image` is set.
+- An arch has a flutter stage, as riscv64 does. The package names that image by its registry digest.
+- A layout is missing, or it holds another image than the pinned one.
 
 ## Turning it off
 
@@ -44,6 +59,7 @@ how long the chain still waited at the end.
 
 ## What the tests cover
 
+`linux/scripts/tests/test-no-push-android-pin.sh` covers what the runtime stage hands to the package build.
 `linux/scripts/tests/test-stage-uploads.sh` runs the real stage functions with a stub `nerdctl` and a stub `crane`. It
 covers the order, the digest check, retries, a full disk and a chain that fails. It does not cover BuildKit's export or a
 real registry.

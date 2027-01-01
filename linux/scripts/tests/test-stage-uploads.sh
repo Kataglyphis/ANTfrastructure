@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# lib-stage-uploads.sh over the real stage runner, with a stub nerdctl and crane: docs/stage-uploads.md#what-the-tests-cover. -k knob|crane|chain|failure|disk|wiring picks cases
+# lib-stage-uploads.sh over the real stage runner, with a stub nerdctl and crane: docs/stage-uploads.md#what-the-tests-cover. -k knob|crane|chain|failure|disk|runtime|wiring picks cases
 set -u
 # test-deps: linux/scripts/01-core/*.sh linux/scripts/01-core/tool-pins.env linux/scripts/01-core/versions.env
 TESTS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -222,6 +222,28 @@ t_assert_eq "0" "$(grep -c 'build-context' "${R}/builds" || true)"
 t_assert_contains "$(cat "${R}/builds")" "--build-arg BASE_IMAGE=reg.example/repo@$(_digest base)"
 }
 
+_section_runtime() {
+t_case "the runtime lane reads the android layouts during their upload, but only where nothing else needs the registry"
+_ask='stage_uploads_start
+: "${CROSS_CONTEXT_WORKDIR:=${R}/flow}"
+mkdir -p "${CROSS_CONTEXT_WORKDIR}/android-amd64" "${CROSS_CONTEXT_WORKDIR}/android-riscv64"
+for _a in amd64 riscv64; do printf "{\"manifests\":[{\"digest\":\"%s\"}]}" "${layout}" > "${CROSS_CONTEXT_WORKDIR}/android-${_a}/index.json"; done
+export RUNTIME_ANDROID_PIN_amd64="${pin}" RUNTIME_ANDROID_PIN_riscv64="${pin}"
+stage_uploads_runtime_reads_layouts && echo READS || echo WAITS'
+_one="sha256:$(printf '%064d' 1)" _two="sha256:$(printf '%064d' 2)"
+_reads() {  # <layout digest> <pin> [env...]
+  local decl="layout=$1 pin=$2"; shift 2
+  (for _kv in "$@"; do export "${_kv?}"; done; _chain "${decl}"$'\n'"${_ask}" | grep -xE 'READS|WAITS')
+}
+t_assert_eq "READS" "$(_reads "${_one}" "repo@${_one}" CROSS_RUNTIME_DEFER_PUBLISH=1)"
+t_assert_eq "WAITS" "$(_reads "${_one}" "repo@${_one}" CROSS_RUNTIME_DEFER_PUBLISH=0)" "a chain that publishes by itself must know its stages are in the registry"
+t_assert_eq "WAITS" "$(_reads "${_one}" "repo@${_one}" CROSS_RUNTIME_DEFER_PUBLISH=1 RUNTIME_WHEELS_SOURCE=image)" "the torch RUN mounts the image by its registry digest"
+t_assert_eq "WAITS" "$(_reads "${_one}" "repo@${_one}" CROSS_RUNTIME_DEFER_PUBLISH=1 CROSS_ASYNC_PUSH=0)" "an inline upload leaves no layout"
+t_assert_eq "WAITS" "$(_reads "${_two}" "repo@${_one}" CROSS_RUNTIME_DEFER_PUBLISH=1)" "the layout is another image than the pin"
+t_assert_eq "WAITS" "$(_reads "${_one}" "" CROSS_RUNTIME_DEFER_PUBLISH=1)" "a resumed chain has no pin"
+t_assert_eq "WAITS" "$(_reads "${_one}" "repo@${_one}" CROSS_RUNTIME_DEFER_PUBLISH=1 ARCHES=riscv64)" "riscv64 takes its flutter image from the registry"
+}
+
 _section_wiring() {
 t_case "the chain starts the uploader before its first stage and waits for it before it reports success"
 _order="$(t_fn_src "${CHAIN}" main | grep -oE 'stage_uploads_start|_chain_run_build_loop|stage_uploads_finish|Cross chain complete' | tr '\n' ',')"
@@ -235,5 +257,5 @@ t_assert_contains "${_out}" "CROSS_ASYNC_PUSH=later: expected 1"
 t_assert_contains "${_out}" "RC=2"
 }
 
-t_sections _section_knob _section_crane _section_chain _section_failure _section_disk _section_wiring -- "$@"
+t_sections _section_knob _section_crane _section_chain _section_failure _section_disk _section_runtime _section_wiring -- "$@"
 t_summary
