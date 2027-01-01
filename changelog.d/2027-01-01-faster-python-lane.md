@@ -5,5 +5,6 @@
   hub pin and the copy in `build_support/`.
 - `python-ci-linux.yml` has a `compiler-cache-key`, and `ci_tests.sh` compiles its syncs through the cache when
   `PYTHON_BUILD_COMPILER_CACHE=on` ([how](../docs/python-lane-speed.md#a-compiler-cache-between-runs)).
+- A project with `pytest-xdist` is tested on up to 8 workers. OrchestrANT's suite took 75 s on 4 instead of 151 s.
 - The `.deb` packages use gzip level 6, as the `.tar.gz` always did. Level 9 took more than twice as long for about 3 %
   less.

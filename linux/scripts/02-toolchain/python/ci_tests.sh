@@ -20,6 +20,7 @@ if [[ "${1:-}" == "-h" || "${1:-}" == "--help" ]]; then
   echo "  \$PYTHON_COVERAGE_EXTRA (comma list of DIR=MIN) measures each further source tree with its own floor"
   echo "  \$FREE_THREADED_SYNC_EXTRAS (comma list) makes a free-threaded leg sync only those extras and gate"
   echo "  \$SYNC_EXTRAS (comma list) makes every leg sync only those extras and gate"
+  echo "  \$PYTEST_WORKERS sets the workers of a project that has pytest-xdist (one per CPU, 8 at most)"
   echo "  \$PYTHON_BUILD_COMPILER_CACHE=on compiles what a sync builds through sccache; it needs \$CC and \$CXX"
   echo "  A bench/ directory runs as 'pytest bench/', and its failure fails the leg"
   exit 0
@@ -104,6 +105,18 @@ extra_coverage_checks() {
   done
 }
 
+# A project with pytest-xdist tests on one worker per CPU, 8 at most: on 32 threads, 16 were no faster than 8.
+set_worker_args() {
+  local count="${PYTEST_WORKERS:-}"
+  worker_args=()
+  uv_run python -c 'import xdist' > /dev/null 2>&1 || return 0
+  if [ -z "$count" ]; then
+    count="$(nproc)"
+    [ "$count" -le 8 ] || count=8
+  fi
+  worker_args=(-n "$count" --dist worksteal)
+}
+
 slow_args=()
 if [ "${TEST_TIER:-full}" != full ]; then
   slow="$(python3 -I "$SCRIPT_DIR/../../test_tier.py" --root "$WORKSPACE_ROOT" skip pytest)"
@@ -170,6 +183,8 @@ for V in $PY_VERSIONS; do
     --md-report-output "$TEST_RESULTS_DIR/pytest-report-${V}.md"
   )
   pytest_args+=("${slow_args[@]}")
+  set_worker_args
+  pytest_args+=("${worker_args[@]}")
   for spec in "${coverage_extra[@]}"; do pytest_args+=(--cov="$WORKSPACE_ROOT/${spec%%=*}"); done
 
   # A previous leg run cannot certify a new pytest invocation that wrote no report.

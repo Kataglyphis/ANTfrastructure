@@ -5,7 +5,7 @@ SPDX-License-Identifier: MIT
 
 # The Python lane uses every core and keeps its cache
 
-Three parts of `python-ci-linux.yml` and its drivers decide how long a Python app waits for its packages.
+Four parts of `python-ci-linux.yml` and its drivers decide how long a Python app waits for its tests and packages.
 
 ## Cython modules build side by side
 
@@ -36,6 +36,20 @@ The lane saves on pushes and scheduled runs of the default branch. It may not de
 
 What it can save, measured on OrchestrANT's Rust module: 140 s of 300 s are the dependencies, which the cache holds. The
 other 160 s are the last crate with `lto = "fat"`, which every run optimises again.
+
+## Tests on several workers
+
+A project that lists `pytest-xdist` beside pytest gets one worker per CPU, 8 at most. `PYTEST_WORKERS` sets another number.
+`pytest bench/` stays on one worker, because it measures time.
+
+| OrchestrANT's suite, Windows, 32 threads, 2027-01-01 | Time |
+|---|---|
+| no workers | 151 s |
+| 4 workers | 75 s |
+| 8 workers | 39 s |
+| 16 workers | 40 s |
+
+Run a suite with `-n 4` a few times before you add the package. Tests that share a port or a file fail only there.
 
 ## Packages use gzip level 6
 

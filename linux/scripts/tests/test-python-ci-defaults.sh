@@ -24,6 +24,7 @@ derive_package_name() { printf 'pkg'; }
 uv_venv_create() { echo "interpreter $2" >> "${REC}"; _LEG="$2"; }
 uv_venv_ensure() { echo "interpreter $2" >> "${REC}"; printf -v "$4" 1; }
 uv_run() {
+  if [ "$1" = python ]; then [ -n "${FIXTURE_XDIST:-}" ]; return; fi
   echo "run $*" >> "${REC}"; echo "coverage_file ${COVERAGE_FILE:-}" >> "${REC}"
   if [ "$1" = pytest ]; then
     echo "pytest-cc ${CC:-}" >> "${REC}"
@@ -87,6 +88,17 @@ t_assert_contains "$(cat "${REC}")" "sync ${IMAGE_PY}t extras=test" "the leg's o
 t_assert_contains "$(cat "${REC}")" "pytest-cc ${FIXTURE_CC}"
 CC=plain t_assert_ok _driver ci_tests
 t_assert_contains "$(cat "${REC}")" "sync-cc ${IMAGE_PY} plain" "without the opt-in nothing changes"
+
+t_case "a project with pytest-xdist tests on several workers, any other on one"
+printf '#!/usr/bin/env bash\necho "${FIXTURE_CPUS:-4}"\n' > "${_work}/bin/nproc"; chmod +x "${_work}/bin/nproc"
+t_assert_ok _driver ci_tests
+t_assert_fails grep -q -- '--dist' "${REC}"
+FIXTURE_XDIST=1 t_assert_ok _driver ci_tests
+t_assert_contains "$(cat "${REC}")" "-n 4 --dist worksteal"
+FIXTURE_XDIST=1 FIXTURE_CPUS=32 t_assert_ok _driver ci_tests
+t_assert_contains "$(cat "${REC}")" "-n 8 --dist worksteal"
+FIXTURE_XDIST=1 PYTEST_WORKERS=2 t_assert_ok _driver ci_tests
+t_assert_contains "$(cat "${REC}")" "-n 2 --dist worksteal"
 
 t_case "a green pytest without reports cannot certify a stable test leg"
 OMIT_TEST_REPORTS=1 t_assert_fails _driver ci_tests

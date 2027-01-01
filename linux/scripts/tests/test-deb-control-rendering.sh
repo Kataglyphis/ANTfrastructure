@@ -90,7 +90,7 @@ for caller in python native; do
       expected+="$(printf 'Depends: %s\nDescription: Demo %% App\n %s' "${depends}" "${description}")"$'\n'
       printf '%s' "${expected}" > "${WORK}/expected"
       t_assert_ok cmp "${WORK}/expected" "${WORK}/control"
-      t_assert_eq $'--root-owner-group\n-Zgzip\n--build' "$(head -n 3 "${WORK}/builder-args")"
+      t_assert_eq $'--root-owner-group\n-Zgzip\n-z6\n--build' "$(head -n 4 "${WORK}/builder-args")"
       if [ "${caller}" = python ] && [ "${builder_status}" -eq 0 ]; then
         t_assert_eq "$(printf '%s\n%s' "${WORK}/out/org.example.fixture_2.4.6_arm64.deb" 'opt/org.example.fixture')" "$(cat "${WORK}/gpu-check")"
         t_assert_ok test -f "${WORK}/license-check"
