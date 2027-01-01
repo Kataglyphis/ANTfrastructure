@@ -69,6 +69,10 @@
   without a job count. `detect_jobs` now exports `CMAKE_BUILD_PARALLEL_LEVEL` as well.
 - The native GenAI build also compiled GenAI's own tests and benchmark, which no image runs or ships. Both are off now, as
   they already were in the cross builds.
+- IREE compiled with 9 jobs for 194 minutes, because it took torch's estimate of 4096 MB per job. Its compilers average
+  1.3 GB at most, so it counts 2500 MB now, which gives 15 jobs on the build host.
+- `Repair-WslDisk.ps1 -Maintain` stopped with Windows error 665 on a piece list of 100 %: freeing a block needs room in that
+  list. It now rewrites a full list before it frees anything.
 
 ## 2026-12-31 — The dartdoc guide parser moves to markdown-it-py 4.4.0
 

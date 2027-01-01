@@ -164,6 +164,7 @@ ft_twin_store_built() {
 
 BUILD_PYTHON="${TMP}/bin/fakepython"
 MAX_JOBS=2
+iree_jobs=3
 IREE_REF="v3.11.0"
 STUB_CMAKE_FAIL=""
 STUB_CMAKE_FAIL_AGAIN=""
@@ -236,7 +237,8 @@ t_assert_eq "iree_base_compiler-3.11.0-cp314-cp314t-linux_riscv64.whl iree_base_
 t_assert_eq "0" "$(compgen -G "${APP_WHEELHOUSE_DIR}/*-cp314t-*" | wc -l | tr -d ' ')" "no twin in the GIL wheelhouse"
 t_assert_contains "${_cmake_log}" "-S ${TMP}/work/iree -B ${TMP}/work/iree-build-target -DPython_EXECUTABLE=${TMP}/work/iree-ft-venv/bin/python -DPython3_EXECUTABLE=${TMP}/work/iree-ft-venv/bin/python" \
   "the GIL pass's tree, reconfigured onto the free-threaded venv"
-t_assert_contains "${_cmake_log}" "--build ${TMP}/work/iree-build-target -- -j2" "and rebuilt there"
+t_assert_contains "${_cmake_log}" "--build ${TMP}/work/iree-build-target -- -j3" "and rebuilt there"
+t_assert_eq "2" "$(grep -c -e "--build ${TMP}/work/iree-build-target -- -j3" <<< "${_cmake_log}")" "the GIL build and its twin both take IREE's own job count"
 
 t_case "the target tree configures twice before the GIL build, so the GIL wheel and its twin share one settled configuration"
 t_assert_eq "configure configure build reconfigure build " "$(_tree_calls iree-build-target)" "native target tree calls"

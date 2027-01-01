@@ -274,6 +274,7 @@ Describe 'Repair-WslDisk rewrites the disk under a name WSL cannot attach' {
 Describe 'Repair-WslDisk -Maintain does everything that is due, in turn' {
     . (Get-ScriptFunctionDefinition -ScriptPath $script:repairScript -FunctionName @('Invoke-WslDiskMaintenance', 'Clear-FreedBlock', 'Repair-WslFilesystem', 'Get-VhdxVerdict'))
     $script:ListWarnPercent = 75
+    $script:ListFullPercent = 95
     $script:maintainDir = Join-Path ([IO.Path]::GetTempPath()) "wsl-maintain-$PID"
     function Use-HeldDisk { param($Path, $Body) & $Body "$Path.held" }
     function Repair-VhdxBlockTable { param($Path, $BackupPath) $script:steps += "table $(Split-Path $Path -Leaf)"; 1..$script:stale | Where-Object { $_ -le $script:stale -and $script:stale } }
@@ -301,6 +302,11 @@ Describe 'Repair-WslDisk -Maintain does everything that is due, in turn' {
         Invoke-TestMaintenance -Answer 3, 0, 0 -Percent 80 -Stale 2
         Assert-Equal "table a.vhdx.held|check|check --repair|wsl --shutdown|check|clear freed|rewrite 74|$trim" ($script:steps -join '|')
         Assert-Match 'Cleared 2 stale entries' "$script:said"
+    }
+
+    It 'rewrites a full list before it frees a block, which Windows would refuse' {
+        Invoke-TestMaintenance -Answer 0 -Percent 100
+        Assert-Equal "table a.vhdx.held|check|rewrite 74|clear freed|rewrite 74|$trim" ($script:steps -join '|')
     }
 
     It 'stops when the file system is worse than a safe repair, or was not checked at all' {

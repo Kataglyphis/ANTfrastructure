@@ -126,5 +126,13 @@
   "replace": "; do",
   "test": "bash linux/scripts/tests/test-torch-wheelhouse.sh",
   "why": "the free-threaded twin is built in a second pass and can lose the stamp alone"
+ },
+ {
+  "id": "wheels.iree-own-job-estimate",
+  "target": "linux/scripts/05-frameworks/torch/build-app-wheelhouse.sh",
+  "find": "iree_jobs=\"$(_torch_select_max_jobs 2500)\"",
+  "replace": "iree_jobs=\"$(_torch_select_max_jobs)\"",
+  "test": "bash linux/scripts/tests/test-torch-wheelhouse.sh",
+  "why": "with torch's 4096 MB per job IREE compiled with 9 jobs for three hours while 15 GB of RAM were free"
  }
 ]

@@ -18,6 +18,8 @@ It does what is due, in this order, and refuses while a build or an image transf
    and `fstrim` did not help.
 4. Rewrite the piece list if it is over 75 %, then `fstrim`.
 
+From 95 % on, it rewrites the list before step 3 too: on a full list Windows refuses to free single blocks (error 665).
+
 It stops WSL, so ask other sessions first. The rest of this page explains the single steps.
 
 ## Writes fail while C: has room

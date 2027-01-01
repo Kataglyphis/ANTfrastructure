@@ -40,6 +40,8 @@ $script:TaskName = 'DefragWslDisk'
 # NTFS refuses writes once a file's attribute list needs more than this; the number of pieces has no fixed limit.
 $script:ListLimit = 0x40000
 $script:ListWarnPercent = 75
+# From here on Windows may refuse to free single blocks (error 665), because every hole needs room in the list too.
+$script:ListFullPercent = 95
 
 function Get-WslDefaultVhdx {
     $root = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Lxss'
@@ -274,6 +276,7 @@ function Invoke-WslDiskMaintenance {
         if ($stale) { Write-Host "Cleared $stale stale entries; the old table is $backup." }
     }
     Repair-WslFilesystem -Script $CheckScript
+    if ((Get-VhdxListPercent -Path $Path) -ge $script:ListFullPercent) { Invoke-WslDiskRewrite -Path $Path -TargetPercent $TargetPercent -BudgetMinutes $BudgetMinutes }
     Clear-FreedBlock -Path $Path
     if ((Get-VhdxVerdict -ListPercent (Get-VhdxListPercent -Path $Path)) -ne 'ok') { Invoke-WslDiskRewrite -Path $Path -TargetPercent $TargetPercent -BudgetMinutes $BudgetMinutes }
     # Through the shell: --exec does not search /usr/sbin.
