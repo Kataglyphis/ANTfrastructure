@@ -443,6 +443,14 @@ func.func @abs(%input : tensor<f32>) -> (tensor<f32>) {
     return $gateMlir
 }
 
+# The native wheels in install order: the compiler requires iree-base-core, which pip would else take from PyPI.
+function Get-IreeWheelPackage {
+    param([Parameter(Mandatory)][string]$SourceDir, [Parameter(Mandatory)][string]$BuildDir)
+    @{ Name = 'core'; Dir = Join-Path $SourceDir 'core\python'; Module = 'iree.core' }
+    @{ Name = 'compiler'; Dir = Join-Path $BuildDir 'compiler'; Module = 'iree.compiler' }
+    @{ Name = 'runtime'; Dir = Join-Path $BuildDir 'runtime'; Module = 'iree.runtime' }
+}
+
 function Invoke-IreePythonWheelStage {
     param([string]$SourceDir, [string]$BuildDir, [hashtable]$Python, [string]$PythonBindings, [bool]$Cross, [bool]$Rocm, [string]$GateMlir)
 
@@ -455,17 +463,14 @@ function Invoke-IreePythonWheelStage {
             Write-Host 'Building IREE runtime wheel for the target (cross lane; compiler package ABSENT by design)...'
             Invoke-PythonWheelBuild -Python $Python -WorkingDir $pkgDir -Arguments 'setup.py bdist_wheel' -ModuleName 'iree.runtime' -NoDeps -CrossStage | Out-Null
         } else {
-        foreach ($pkg in @(
-            @{ Dir = 'compiler'; Module = 'iree.compiler' },
-            @{ Dir = 'runtime';  Module = 'iree.runtime' }
-        )) {
-            $pkgDir = Join-Path $BuildDir $pkg.Dir
-            if (-not (Test-Path (Join-Path $pkgDir 'setup.py'))) {
-                throw "IREE python package dir missing setup.py: $pkgDir"
+        Install-CpythonPipPin -Python $Python -Name dacite, pluggy -Option '--only-binary', ':all:'
+        foreach ($pkg in Get-IreeWheelPackage -SourceDir $SourceDir -BuildDir $BuildDir) {
+            if (-not (Test-Path (Join-Path $pkg.Dir 'setup.py'))) {
+                throw "IREE python package dir missing setup.py: $($pkg.Dir)"
             }
-            $wheelOut = Join-Path $SourceDir "dist-$($pkg.Dir)"
-            Write-Host ("Building IREE $($pkg.Dir) wheel (reusing the ninja build tree); C: has {0:N1} GB free..." -f ((Get-PSDrive C).Free / 1GB))
-            Invoke-CpythonPip -Python $Python -Arguments @('wheel', $pkgDir, '--no-deps', '--no-build-isolation', '-w', $wheelOut)
+            $wheelOut = Join-Path $SourceDir "dist-$($pkg.Name)"
+            Write-Host ("Building IREE $($pkg.Name) wheel (reusing the ninja build tree); C: has {0:N1} GB free..." -f ((Get-PSDrive C).Free / 1GB))
+            Invoke-CpythonPip -Python $Python -Arguments @('wheel', $pkg.Dir, '--no-deps', '--no-build-isolation', '-w', $wheelOut)
             Install-StagedPythonWheel -Python $Python -SourceDir $wheelOut -ModuleName $pkg.Module | Out-Null
         }
         }
