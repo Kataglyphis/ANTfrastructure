@@ -35,6 +35,35 @@
   name and followed the scripts of the last one only, so three patches of LiteRT and ONNX Runtime were missing from the
   context. The image rebuild stopped there with `patch file not found`. Each value now keeps its own folder.
 
+## 2026-12-31 — The test runner fills the machine it runs on
+
+- `ctest-run.sh --jobs auto` picks the number of tests at a time from the cores and the free memory, so the same command is
+  fast on a 4-core runner and on a workstation ([quick-and-full-tests.md](docs/quick-and-full-tests.md#how-many-tests-run-at-once)).
+  Without the option nothing changes.
+
+## 2026-12-31 — A pull request checks its Markdown docs without the image
+
+- `build-docs.yml` builds a pull request's `builder: markdown` site on the runner, from `versions.env` and `docs/uv.lock`. The
+  image's pull had taken 471 s for a build of 20 s ([docs-site-structure.md](docs/docs-site-structure.md#a-pull-requests-markdown-site)).
+- A published site is still built in the image, and so is one with an API reference.
+
+## 2026-12-31 — FFmpeg gets the empty export list fix, and more patch records are corrected
+
+- WM47 is filed as [FFmpeg PR 27520](https://code.ffmpeg.org/FFmpeg/FFmpeg/pulls/27520): `makedef` fails when no symbol is
+  exported. Our grep gate stays until the pin has it.
+- WN28 to WN31 stay local: Hailo's code fails only under clang-cl, and Hailo plans no Windows on ARM64.
+- 33 waits for two open sccache pull requests on background writes. 176 is right on CPU and Vulkan with a current IREE, so it
+  needs a WebGPU build before it can be filed.
+- `upstreamable-patches.md` no longer lists LLVM 163, which is merged.
+
+## 2026-12-31 — Five patch records follow their upstream
+
+- 178 is fixed upstream: Dawn made the functions behind Tint's tables `constexpr`. The patch stays until IREE takes that Dawn.
+- 57 needs no merge request: Cerbero now tries its own mirror after a wrong checksum. The redirect stays until the pin after
+  1.29.2, and the prepared patch is gone.
+- 91 and 162 stay local: NVIDIA does not support GCC 16 for DeepStream, and DeepStream#174 is closed.
+- WM44 waits for x265 alone: the owner accepted its contributor agreement by e-mail.
+
 ## 2026-12-31 — The dartdoc guide parser moves to markdown-it-py 4.4.0
 
 - `quality/dartdoc` pins 4.4.0. The published image carries 4.2.0, so a guide-rendering docs site needs the image that the next
@@ -54,6 +83,13 @@
 - Patch 171 for Binaryen now names Emscripten 5.0.5, the first release with the upstream fix.
 - Flet's client is built with ANThology `d4f55699`. Both client locks take its file_saver 0.9.1: with the older lock, a checkout
   that pins that ANThology built no package.
+
+## 2026-12-31 — The script suites run beside the preflight gates
+
+- `linux-x64.yml` runs the suites in two `script-tests` jobs, one share each, while `preflight` runs every other gate. One job
+  did both and took 20 minutes, two thirds of it for the suites ([docs](docs/test-tiers.md#shares-for-parallel-jobs)).
+- `RUN_TESTS_SHARD=K/N` picks a share in `run-tests.sh`. An empty share is green only when the selection holds other suites.
+- `PR verdict` needs both shares, a risky pull request cannot pass without them, and one proof receipt covers all three jobs.
 
 ## 2026-12-31 — Agents remove unused images themselves
 
@@ -82,6 +118,13 @@
   `wasm-opt` at Emscripten's commit. `executorch-web` ships its CPU builds with and without relaxed SIMD. Both browser
   checks take `--older`, and the image gate runs every engine that way as well.
 
+## 2026-12-31 — The small checks can share the lint job
+
+- `lint-gates.yml` takes `python-static`, `security-audit`, `renovate-entrypoint`, `powershell-path` and `submodule-pins`. Each
+  runs that check as a step of the one lint job, after a red step too ([docs](docs/one-lint-job.md)).
+- These checks were half of all CI jobs and needed seconds each, while an account runs 20 jobs at once.
+- `consumer-lanes` and the Renovate check count the inputs as the lanes they run. The separate lanes stay as they are.
+
 ## 2026-12-31 — A round of version updates before the image rebuild
 
 - Images: LiteRT 2.5.1, Flet 1.2.3, NumPy 2.6.0, sqlite3 wasm 3.9.5 (the same file as 3.9.4), llama.cpp HIP b13852 and hadolint
@@ -91,6 +134,13 @@
 - Host tools: Renovate 45.60.5 on Node 26.15.1, gersemi 0.30.3, windows_exporter 0.32.3, and Renovate's npm overrides.
   `bump_versions.py --approve RENOVATE_NODE_VERSION` offered a Node 27 alpha, so that pin was set by hand.
 - Not moved: `markdown-it-py` in `quality/dartdoc`, which has to land with the image rebuild.
+
+## 2026-12-31 — The image pull runs beside the disk cleanup
+
+- `prepare-linux-ci-host` starts the pull before the cleanup when the free disk is sure to suffice. Every container job
+  starts about 80 s sooner (median of three x64 runners each: 332 s against 411 s).
+- A runner that `min-free-gb` may refuse keeps the old order and is still refused before the pull
+  ([docs](.github/actions/README.md#prepare-linux-ci-host)).
 
 ## 2026-12-30 — IREE for the browser, on the CPU and through WebGPU
 

@@ -1,4 +1,4 @@
-"""Audit exact Linux mutation union and preflight logs; other platforms, packages and GPUs remain separate proofs."""
+"""Audit exact Linux mutation union, preflight and script suite logs; other platforms, packages and GPUs remain separate proofs."""
 
 import argparse
 import collections
@@ -30,25 +30,36 @@ def mutation_log(job: dict[str, Any], directory: Path, binding: dict[str, Any], 
             "log_sha256": hashlib.sha256(raw).hexdigest()}, ids
 
 
-def preflight_log(job: dict[str, Any], directory: Path, binding: dict[str, Any]) -> dict[str, Any]:
+def bound_log(job: dict[str, Any], directory: Path, binding: dict[str, Any]) -> tuple[dict[str, Any], str]:
+    """(the log's proof row, its text), once the log names the tested checkout."""
     path = directory / f"source-ci-{job['id']}.log"
     raw = path.read_bytes()
     text = raw.decode()
-    require(binding["merge_checkout"] in text and "All preflight checks passed." in text, "Preflight did not prove the source passed")
+    require(binding["merge_checkout"] in text, f"The log of {job['name']} lacks its checkout identity")
+    return {"job_id": job["id"], "log": str(path), "log_sha256": hashlib.sha256(raw).hexdigest()}, text
+
+
+def preflight_log(job: dict[str, Any], directory: Path, binding: dict[str, Any]) -> dict[str, Any]:
+    row, text = bound_log(job, directory, binding)
+    require("All preflight checks passed." in text, "Preflight did not prove the source passed")
+    return row
+
+
+def suites_log(job: dict[str, Any], directory: Path, binding: dict[str, Any]) -> dict[str, Any]:
+    row, text = bound_log(job, directory, binding)
     summaries = re.findall(r"All linux script test suites passed \((\d+) suites, (\d+) assertions\)", text)
     require(len(summaries) == 1 and all(int(value) > 0 for value in summaries[0]), "Missing or vacuous script summary")
     suites, assertions = map(int, summaries[0])
-    return {"job_id": job["id"], "suites": suites, "assertions": assertions, "log": str(path),
-            "log_sha256": hashlib.sha256(raw).hexdigest()}
+    return {**row, "suites": suites, "assertions": assertions}
 
 
-def shard_count(root: Path, head: str) -> int:
-    """The mutation jobs the tested revision's workflow runs: its matrix lists K = 0..N-1."""
+def matrix_size(root: Path, head: str, key: str) -> int:
+    """The jobs the tested revision's workflow runs from its matrix <key>, which lists K = 0..N-1."""
     workflow = git(root, "show", head + ":.github/workflows/linux-x64.yml").decode()
-    matrix = re.findall(r"^\s*shard: \[([0-9, ]+)\]\s*$", workflow, re.MULTILINE)
-    require(len(matrix) == 1, "The Linux workflow lacks one mutation shard matrix")
+    matrix = re.findall(rf"^\s*{key}: \[([0-9, ]+)\]\s*$", workflow, re.MULTILINE)
+    require(len(matrix) == 1, f"The Linux workflow lacks one {key} matrix")
     shards = [int(value) for value in matrix[0].split(",")]
-    require(shards == list(range(len(shards))), "The mutation shard matrix is not 0..N-1")
+    require(shards == list(range(len(shards))), f"The {key} matrix is not 0..N-1")
     return len(shards)
 
 
@@ -63,7 +74,9 @@ def run(args: argparse.Namespace) -> None:
             "Tested checkout or local tree differs")
     require((run_data["head_sha"], run_data["status"], run_data["conclusion"]) == (args.head, "completed", "success"), "Linux run has not passed")
     jobs = job_list(args.jobs, run_data["id"], args.head)
-    names = {"preflight", "submodule-cycles", *(f"mutations ({index})" for index in range(shard_count(args.root, args.head)))}
+    names = {"preflight", "submodule-cycles",
+             *(f"mutations ({index})" for index in range(matrix_size(args.root, args.head, "shard"))),
+             *(f"script-tests ({index})" for index in range(matrix_size(args.root, args.head, "part")))}
     require(collections.Counter(job["name"] for job in jobs) == collections.Counter(names), "Linux job set changed")
     rows, all_ids = [], []
     for job in jobs:
@@ -79,5 +92,6 @@ def run(args: argparse.Namespace) -> None:
              "run_id": run_data["id"], "run_attempt": run_data["run_attempt"], "manifest_sha256": hashlib.sha256(dump_text(entries).encode()).hexdigest(),
              "mutation_union": len(all_ids), "unique_ids": len(set(all_ids)), "missing": 0, "extra": 0,
              "duplicates": 0, "delegated": 0, "skipped": 0, "mutation_jobs": rows,
+             "script_tests": [suites_log(job, args.log_dir, binding) for job in jobs if job["name"].startswith("script-tests (")],
              "preflight": preflight_log(preflight, args.log_dir, binding)}
     save(args.output, proof)

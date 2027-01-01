@@ -149,11 +149,20 @@
   "importance": "sccache counts failed background writes but does not retry them, so the shared level misses objects",
   "status": {
    "state": "not-filed",
-   "refs": [],
-   "note": "#3142 is stats-only and does not cover the write retry; coordinate one report with WH11"
+   "refs": [
+    {
+     "ref": "mozilla/sccache#2898",
+     "upstream": "open"
+    },
+    {
+     "ref": "mozilla/sccache#3332",
+     "upstream": "open"
+    }
+   ],
+   "note": "both change background writes; neither retries one"
   },
   "retired_by": "n/a: no upstream fix yet",
-  "next": "file one shared Linux/Windows failed-write issue with WH11 after a current-pin reproduction; keep the drain",
+  "next": "wait for both, then propose with WH11 a retry for writes only; keep the drain",
   "evidence": [
    "docs/upstream-patches-toolchain.md#30-to-36-sccache"
   ]

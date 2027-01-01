@@ -70,6 +70,25 @@ t_assert_eq 1 "${RC}" "CI coverage cannot vanish silently"
 t_assert_contains "${OUT}" "renovate-entrypoint.yml is missing" "the missing caller is named"
 git -C "${REPO}" add .github/workflows/renovate-entrypoint.yml
 
+t_case "the lint-gates caller stands in for the caller file when it switches the check on"
+git -C "${REPO}" rm -qf --cached .github/workflows/renovate-entrypoint.yml
+_lint_caller() {
+  printf 'on:\n  push:\njobs:\n  lint:\n    uses: %s\n    with:\n      %s\n' "$1" "$2" > "${REPO}/.github/workflows/lint-gates.yml"
+  git -C "${REPO}" add .github/workflows/lint-gates.yml
+  run_check
+}
+_lane=Kataglyphis/ANTfrastructure/.github/workflows/lint-gates.yml@develop
+_lint_caller "${_lane}" 'renovate-entrypoint: true'
+t_assert_eq 0 "${RC}" "${OUT}"
+for _with in 'renovate-entrypoint: false' '# renovate-entrypoint: true'; do
+  _lint_caller "${_lane}" "${_with}"
+  t_assert_eq 1 "${RC}" "${_with}"
+done
+_lint_caller Kataglyphis/ANTfrastructure/.github/workflows/python-static.yml@develop 'renovate-entrypoint: true'
+t_assert_eq 1 "${RC}" "another lane does not run the check"
+git -C "${REPO}" rm -qf --cached .github/workflows/lint-gates.yml
+git -C "${REPO}" add .github/workflows/renovate-entrypoint.yml
+
 t_case "a commented workflow reference cannot satisfy the CI caller gate"
 printf 'on:\n  push:\n# uses: Kataglyphis/ANTfrastructure/.github/workflows/renovate-entrypoint.yml@develop\n' > "${REPO}/.github/workflows/renovate-entrypoint.yml"
 run_check

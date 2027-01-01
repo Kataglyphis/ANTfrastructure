@@ -221,17 +221,17 @@
   "class": "workaround",
   "importance": "sources missing <cstdint> and <algorithm> fail under GCC 16",
   "status": {
-   "state": "filed",
+   "state": "wont-file",
    "refs": [
     {
      "ref": "NVIDIA/DeepStream#174",
-     "upstream": "open"
+     "upstream": "closed"
     }
    ],
-   "note": "#174 covers these missing headers and the typedef warning; the typedef waiver is split to 162; NVIDIA supports only its Ubuntu 24.04 and JetPack toolchains and suggests a fork"
+   "note": "NVIDIA supports only its Ubuntu 24.04 and JetPack toolchains and suggests a fork"
   },
-  "retired_by": "DEEPSTREAM_VERSION at a release that includes its headers",
-  "next": "the owner answers or closes #174; drop the force-inclusion only after a clean GCC 16 build without it",
+  "retired_by": "n/a: NVIDIA does not support GCC 16",
+  "next": "keep; at a DEEPSTREAM_VERSION bump, drop the force-inclusion if a clean GCC 16 build passes without it",
   "evidence": [
    "docs/upstream-patches-media.md#90-to-94-deepstream"
   ]
@@ -248,17 +248,17 @@
   "class": "workaround",
   "importance": "unnamed typedef structs fail under -Werror=non-c-typedef-for-linkage",
   "status": {
-   "state": "filed",
+   "state": "wont-file",
    "refs": [
     {
      "ref": "NVIDIA/DeepStream#174",
-     "upstream": "open"
+     "upstream": "closed"
     }
    ],
-   "note": "#174 explicitly names both the missing headers and this typedef warning; compat headers remain in 91; NVIDIA supports only its Ubuntu 24.04 and JetPack toolchains and suggests a fork"
+   "note": "same answer as for 91: NVIDIA supports only its Ubuntu 24.04 and JetPack toolchains"
   },
-  "retired_by": "DEEPSTREAM_VERSION at the first release with the #174 fix; current-pin A/B required",
-  "next": "the owner answers or closes #174; drop the waiver only after a clean GCC 16 build without it",
+  "retired_by": "n/a: NVIDIA does not support GCC 16",
+  "next": "keep; at a DEEPSTREAM_VERSION bump, drop the waiver if a clean GCC 16 build passes without it",
   "evidence": [
    "docs/upstream-patches-media.md#162"
   ]

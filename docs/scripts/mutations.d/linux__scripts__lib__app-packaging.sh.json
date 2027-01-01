@@ -210,7 +210,7 @@
  {
   "id": "packaging.native-deb-gzip",
   "target": "linux/scripts/lib/app-packaging.sh",
-  "find": "dpkg-deb --root-owner-group -Zgzip --build \"$deb_root\"",
+  "find": "dpkg-deb --root-owner-group -Zgzip -z6 --build \"$deb_root\"",
   "replace": "dpkg-deb --root-owner-group --build \"$deb_root\"",
   "test": "bash linux/scripts/tests/test-package-archive.sh",
   "why": "A real native DEB must retain gzip control and payload archives for older dpkg."

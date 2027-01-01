@@ -94,5 +94,29 @@
   "replace": "    if False:\n        raise Refused(\"pr-mutations needs the --base",
   "test": "bash linux/scripts/tests/test-proof-receipt.sh",
   "why": "a selection means nothing without the base it ran against"
+ },
+ {
+  "id": "linux-lane.receipt-workflow-file",
+  "target": "linux/scripts/proof_receipt.py",
+  "find": "            if f\"lane:{args.lane}\" not in body[\"gates\"]:",
+  "replace": "            if False:",
+  "test": "bash linux/scripts/tests/test-lane-receipt.sh",
+  "why": "one lane's receipt would skip another lane"
+ },
+ {
+  "id": "linux-lane.receipt-image",
+  "target": "linux/scripts/proof_receipt.py",
+  "find": "            if body.get(\"image_digest\") not in images:",
+  "replace": "            if False:",
+  "test": "bash linux/scripts/tests/test-lane-receipt.sh",
+  "why": "a rebuilt image is another toolchain, so the lane has to run again"
+ },
+ {
+  "id": "linux-lane.receipt-tree",
+  "target": "linux/scripts/proof_receipt.py",
+  "find": "            if body.get(\"tree\") != args.tree:",
+  "replace": "            if False:",
+  "test": "bash linux/scripts/tests/test-lane-receipt.sh",
+  "why": "a receipt copied to another tree would skip its lane"
  }
 ]

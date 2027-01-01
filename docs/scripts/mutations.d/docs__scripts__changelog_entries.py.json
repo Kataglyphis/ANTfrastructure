@@ -1,0 +1,42 @@
+[
+ {
+  "id": "lib.changelog-entries-faulty-stops-join",
+  "target": "docs/scripts/changelog_entries.py",
+  "find": "        print(\"\\n\".join(faults), file=sys.stderr)\n        return 1\n",
+  "replace": "        print(\"\\n\".join(faults), file=sys.stderr)\n",
+  "test": "bash linux/scripts/tests/test-changelog-entries.sh",
+  "why": "a faulty entry would be written into the changelog and its file deleted"
+ },
+ {
+  "id": "lib.changelog-entries-links-move-up",
+  "target": "docs/scripts/changelog_entries.py",
+  "find": "match[2].removeprefix(\"../\")",
+  "replace": "match[2]",
+  "test": "bash linux/scripts/tests/test-changelog-entries.sh",
+  "why": "a joined link would point outside the repository"
+ },
+ {
+  "id": "lib.changelog-entries-fences-are-no-headings",
+  "target": "docs/scripts/changelog_entries.py",
+  "find": "        elif not fence and (match",
+  "replace": "        elif (match",
+  "test": "bash linux/scripts/tests/test-changelog-entries.sh",
+  "why": "a comment in a shell example would become a heading"
+ },
+ {
+  "id": "lib.changelog-entries-only-in-unreleased",
+  "target": "docs/scripts/changelog_entries.py",
+  "find": "for index in range(start, end) if",
+  "replace": "for index in range(end, len(lines)) if",
+  "test": "bash linux/scripts/tests/test-changelog-entries.sh",
+  "why": "a new change would land in a version that is already out"
+ },
+ {
+  "id": "lib.changelog-entries-new-unreleased",
+  "target": "docs/scripts/changelog_entries.py",
+  "find": "    lines[start + 1 : start + 1] = [\"\", f",
+  "replace": "    lines[start : start + 1] = [f",
+  "test": "bash linux/scripts/tests/test-changelog-entries.sh",
+  "why": "after a release the next change would have no section"
+ }
+]

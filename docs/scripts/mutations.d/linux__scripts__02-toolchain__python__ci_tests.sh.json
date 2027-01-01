@@ -34,8 +34,8 @@
  {
   "id": "python.ci-tests-free-threaded-leg-syncs-its-own-extras",
   "target": "linux/scripts/02-toolchain/python/ci_tests.sh",
-  "find": "    UV_SYNC_EXTRAS=\"$leg_extras\" uv_sync_project",
-  "replace": "    uv_sync_project",
+  "find": "    UV_SYNC_EXTRAS=\"$leg_extras\" python_ci_cached_command uv_sync_project",
+  "replace": "    python_ci_cached_command uv_sync_project",
   "test": "bash linux/scripts/tests/test-python-ci-defaults.sh",
   "why": "with all extras the free-threaded leg needs wheels that only exist for the GIL build, so its sync fails and it tests nothing"
  },
@@ -118,5 +118,29 @@
   "replace": "",
   "test": "bash linux/scripts/tests/test-python-ci-defaults.sh",
   "why": "the quick tier would run every slow test"
+ },
+ {
+  "id": "python.ci-tests-sync-through-the-cache",
+  "target": "linux/scripts/02-toolchain/python/ci_tests.sh",
+  "find": "  else\n    python_ci_cached_command uv_sync_project\n",
+  "replace": "  else\n    uv_sync_project\n",
+  "test": "bash linux/scripts/tests/test-python-ci-defaults.sh",
+  "why": "the stable leg would compile a project's Rust module from nothing in every run, with the cache mounted"
+ },
+ {
+  "id": "python.ci-tests-use-the-workers",
+  "target": "linux/scripts/02-toolchain/python/ci_tests.sh",
+  "find": "  pytest_args+=(\"${worker_args[@]}\")\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-python-ci-defaults.sh",
+  "why": "a project that lists pytest-xdist would still be tested on one core, and stay green"
+ },
+ {
+  "id": "python.ci-tests-cap-the-workers",
+  "target": "linux/scripts/02-toolchain/python/ci_tests.sh",
+  "find": "    [ \"$count\" -le 8 ] || count=8\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-python-ci-defaults.sh",
+  "why": "32 workers on the owner's PC take memory and start slower than 8"
  }
 ]

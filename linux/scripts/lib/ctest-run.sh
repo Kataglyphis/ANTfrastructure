@@ -29,6 +29,7 @@ ${CTEST_RUN_USAGE_INTRO:-Runs the ctest suite of a CMake project.} Options:
   --build-type CONFIG      value for ctest -C (default: ${CTEST_RUN_DEFAULT_BUILD_TYPE:-Debug})
   --ctest-exclude REGEX    value for ctest -E (default: ${CTEST_RUN_DEFAULT_EXCLUDE:-<none>})
   TEST_TIER=quick          leaves out the slow tests of scripts/nightly-tests.txt (docs/quick-and-full-tests.md)
+  --jobs N|auto            tests at a time; auto takes what cores and free memory allow (env: CTEST_JOBS, default: ${CTEST_RUN_DEFAULT_JOBS:-one})
   --timeout SECONDS        per-test limit, ctest --timeout; 0 sets none (default: ${CTEST_RUN_DEFAULT_TIMEOUT:-1500})
   --fail-on-skipped REGEX  fail when a test whose name matches REGEX is skipped; Disabled never counts (env: CTEST_FAIL_ON_SKIPPED)
   --fail-on-log-pattern REGEX  fail when a test's output has a line matching REGEX, naming the test (env: CTEST_FAIL_ON_LOG_PATTERN)
@@ -70,6 +71,7 @@ ctest_run_parse_args() {
     [--build-dir]=BUILD_DIR
     [--build-type]=BUILD_TYPE
     [--ctest-exclude]=CTEST_EXCLUDE
+    [--jobs]=CTEST_JOBS
     [--timeout]=CTEST_TIMEOUT
     [--fail-on-skipped]=CTEST_FAIL_ON_SKIPPED
     [--fail-on-log-pattern]=CTEST_FAIL_ON_LOG_PATTERN
@@ -88,6 +90,9 @@ ctest_run_parse_args() {
   # CTest's own DART_TESTING_TIMEOUT: a hung test ends named, not at the lane's 60 to 150 minute limit.
   CTEST_TIMEOUT="${CTEST_TIMEOUT:-${CTEST_RUN_DEFAULT_TIMEOUT:-1500}}"
   [[ "${CTEST_TIMEOUT}" =~ ^[0-9]+$ ]] || err "--timeout needs whole seconds, got: ${CTEST_TIMEOUT}"
+  : "${CTEST_RUN_DEFAULT_JOBS:=}"
+  CTEST_JOBS="${CTEST_JOBS:-${CTEST_RUN_DEFAULT_JOBS}}"
+  [[ "${CTEST_JOBS}" =~ ^(auto|[1-9][0-9]*)?$ ]] || err "--jobs needs a whole number or auto, got: ${CTEST_JOBS}"
   CTEST_FAIL_ON_SKIPPED="${CTEST_FAIL_ON_SKIPPED:-}"
   local _regex_rc=0
   _ctest_run_matches "" "${CTEST_FAIL_ON_SKIPPED}" || _regex_rc=$?
@@ -106,6 +111,15 @@ ctest_run_prepare_env() {
   vulkan_env_default_cpu_driver
 }
 
+# _ctest_run_auto_jobs: min(cores / threads of one test, free memory / its peak), so a 4-core runner and a workstation both fill up.
+_ctest_run_auto_jobs() {
+  # shellcheck source=../01-core/parallelism.sh
+  source "$(dirname "${BASH_SOURCE[0]}")/../01-core/parallelism.sh"
+  : "${CTEST_RUN_TEST_THREADS:=1}" "${CTEST_RUN_TEST_MB:=2000}"
+  # PARALLEL_JOBS counts compilers, not tests.
+  PARALLEL_JOBS='' mem_capped_jobs "${CTEST_RUN_TEST_MB}" "$(($(detect_available_cores) / CTEST_RUN_TEST_THREADS))"
+}
+
 # Command construction. Pure: fills CTEST_CMD without running anything, so it stays testable.
 ctest_run_build_command() {
   local default_args=("${CTEST_RUN_DEFAULT_ARGS[@]:-}")
@@ -118,6 +132,12 @@ ctest_run_build_command() {
   if [[ -n "${CTEST_EXCLUDE}" ]]; then
     info "Excluding tests matching: ${CTEST_EXCLUDE}"
     CTEST_CMD+=(-E "${CTEST_EXCLUDE}")
+  fi
+
+  # A -j or --parallel the caller passes after -- is the one ctest applies.
+  if [[ -n "${CTEST_JOBS}" && ! " ${CTEST_RUN_PASSTHROUGH[*]:-} " =~ \ (-j[0-9]*|--parallel)[\ =] ]]; then
+    [[ "${CTEST_JOBS}" != auto ]] || CTEST_JOBS="$(_ctest_run_auto_jobs)"
+    CTEST_CMD+=(-j "${CTEST_JOBS}")
   fi
 
   # A --timeout the caller passes after -- is the one ctest applies.

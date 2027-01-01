@@ -160,6 +160,26 @@ only="$(_runner RUN_TESTS_JOBS=2 RUN_TESTS_ONLY="test-c.sh test-a.sh")"
 t_assert_contains "${only}" "RC=0"
 t_assert_eq "test-a.sh test-c.sh" "$(_blocks "${only}")"
 t_assert_contains "$(_runner RUN_TESTS_ONLY="test-gone.sh")" "RC=1" "a name that matches no suite runs nothing"
+
+t_case "RUN_TESTS_SHARD: the shares split the selection, each suite in exactly one"
+s0="$(_runner RUN_TESTS_JOBS=2 RUN_TESTS_SHARD=0/2)"
+s1="$(_runner RUN_TESTS_JOBS=2 RUN_TESTS_SHARD=1/2)"
+t_assert_eq "test-a.sh test-c.sh|test-b.sh" "$(_blocks "${s0}")|$(_blocks "${s1}")"
+t_assert_contains "${s0}${s1}" "RC=0"
+t_assert_eq "test-c.sh" "$(_blocks "$(_runner RUN_TESTS_SHARD=1/2 RUN_TESTS_ONLY="test-a.sh test-c.sh")")" "a share counts the selected suites, not every file"
+
+t_case "a share the selection leaves empty is green and says so; a selection that names nothing still fails"
+empty_share="$(_runner RUN_TESTS_SHARD=1/2 RUN_TESTS_ONLY="test-a.sh")"
+t_assert_contains "${empty_share}" "RC=0"
+t_assert_contains "${empty_share}" "Share 1/2 holds none of the 1 selected suite(s); the other shares run them."
+t_assert_contains "$(_runner RUN_TESTS_SHARD=1/2 RUN_TESTS_ONLY="test-gone.sh")" "RC=1"
+
+t_case "a share out of range or malformed is refused, never read as every suite or none"
+for _bad in 2/2 1 1/ /2 a/2 1/0 -1/2 01/2; do
+  bad_share="$(_runner RUN_TESTS_SHARD="${_bad}")"
+  t_assert_contains "${bad_share}" "RC=2" "${_bad}"
+  t_assert_contains "${bad_share}" "RUN_TESTS_SHARD is K/N with K from 0 to N-1, not '${_bad}'"
+done
 rm -f "${_WORK}/tests/"test-[abc].sh
 
 t_summary

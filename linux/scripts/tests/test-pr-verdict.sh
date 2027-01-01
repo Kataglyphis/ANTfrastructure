@@ -18,30 +18,35 @@ _needs() {
 }
 
 t_case "every needed job green passes"
-_verdict "$(_needs preflight=success pr-mutations=success submodule-cycles=success)"
+_verdict "$(_needs preflight=success script-tests=success pr-mutations=success submodule-cycles=success)"
 t_assert_eq 0 "${rc}"
-t_assert_contains "${out}" "every needed job succeeded: pr-mutations, preflight, submodule-cycles"
+t_assert_contains "${out}" "every needed job succeeded: pr-mutations, preflight, script-tests, submodule-cycles"
 
 t_case "a failed scoped mutation job is red and named, though preflight passed"
-_verdict "$(_needs preflight=success pr-mutations=failure submodule-cycles=success)"
+_verdict "$(_needs preflight=success script-tests=success pr-mutations=failure submodule-cycles=success)"
 t_assert_eq 1 "${rc}"
 t_assert_contains "${out}" "::error title=pr-verdict: not green::pr-mutations: failure"
 
 t_case "a failed preflight is red"
-_verdict "$(_needs preflight=failure pr-mutations=success)"
+_verdict "$(_needs preflight=failure script-tests=success pr-mutations=success)"
 t_assert_eq 1 "${rc}"
 t_assert_contains "${out}" "preflight: failure"
 
+t_case "a red share of the script suites is red"
+_verdict "$(_needs preflight=success script-tests=failure pr-mutations=success)"
+t_assert_eq 1 "${rc}"
+t_assert_contains "${out}" "script-tests: failure"
+
 t_case "a skipped or cancelled job proved nothing, so it is red"
-_verdict "$(_needs preflight=success pr-mutations=skipped)"
+_verdict "$(_needs preflight=success script-tests=success pr-mutations=skipped)"
 t_assert_eq 1 "${rc}"
 t_assert_contains "${out}" "pr-mutations: skipped"
-_verdict "$(_needs preflight=cancelled pr-mutations=success)"
+_verdict "$(_needs preflight=cancelled script-tests=success pr-mutations=success)"
 t_assert_eq 1 "${rc}"
 t_assert_contains "${out}" "preflight: cancelled"
 
 t_case "every red job is named, not just the first"
-_verdict "$(_needs preflight=failure pr-mutations=failure)"
+_verdict "$(_needs preflight=failure script-tests=success pr-mutations=failure)"
 t_assert_contains "${out}" "preflight: failure"
 t_assert_contains "${out}" "pr-mutations: failure"
 
@@ -99,18 +104,23 @@ _verdict_in() {
 
 t_case "a risky pull request whose needs lack preflight is red, though every listed job passed"
 risky="$(t_pr_checkout linux/Dockerfile.package)"
-_verdict_in "${risky}" "$(_needs pr-mutations=success submodule-cycles=success)"
+_verdict_in "${risky}" "$(_needs script-tests=success pr-mutations=success submodule-cycles=success)"
 t_assert_eq 1 "${rc}"
 t_assert_contains "${out}" "::error title=pr-verdict: risky pull request::"
 t_assert_contains "${out}" '"preflight":null'
 
+t_case "a risky pull request whose needs lack script-tests is red"
+_verdict_in "${risky}" "$(_needs preflight=success pr-mutations=success submodule-cycles=success)"
+t_assert_eq 1 "${rc}"
+t_assert_contains "${out}" '"script-tests":null'
+
 t_case "a risky pull request whose needs lack pr-mutations is red"
-_verdict_in "${risky}" "$(_needs preflight=success submodule-cycles=success)"
+_verdict_in "${risky}" "$(_needs preflight=success script-tests=success submodule-cycles=success)"
 t_assert_eq 1 "${rc}"
 t_assert_contains "${out}" '"pr-mutations":null'
 
-t_case "a risky pull request with preflight and pr-mutations green passes"
-_verdict_in "${risky}" "$(_needs preflight=success pr-mutations=success submodule-cycles=success)"
+t_case "a risky pull request with preflight, script-tests and pr-mutations green passes"
+_verdict_in "${risky}" "$(_needs preflight=success script-tests=success pr-mutations=success submodule-cycles=success)"
 t_assert_eq 0 "${rc}"
 t_assert_contains "${out}" "risky: 1 of 1 changed path(s), e.g. linux/Dockerfile.package"
 

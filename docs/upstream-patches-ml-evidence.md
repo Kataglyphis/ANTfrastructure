@@ -251,11 +251,14 @@ compiler. Its `dawn` mode puts 178 into the compiler's Dawn checkout. The proof 
   run. [torch-mlir#4944](https://github.com/llvm/torch-mlir/pull/4944) fixes it, and
   [iree#25511](https://github.com/iree-org/iree/pull/25511) takes that into IREE.
 - 176. On `webgpu-spirv`, IREE merges a softmax with the transpose after it and computes wrong values. The compile tool turns
-  the pass off with `--iree-global-opt-propagate-transposes=false`.
+  the pass off with `--iree-global-opt-propagate-transposes=false`. The same operations are right on CPU and Vulkan with
+  IREE 3.16.0rc20261231, with and without the pass; its Windows package has no WebGPU target.
 - 177. The WebGPU queue takes a host-memory file for a file descriptor, so uploads and readbacks copy nothing and every
   result is zero, with no error. [iree#25194](https://github.com/iree-org/iree/pull/25194) copies the bytes.
 - 178. Tint, Dawn's shader compiler, builds with `-pedantic-errors`. In C++20 GCC 16 then refuses its generated tables:
   `call to non-'constexpr' function 'bool tint::core::intrinsic::MatchVec(...)'`. The patch turns that one diagnostic off.
+  [Dawn's change 311035](https://dawn-review.googlesource.com/c/dawn/+/311035) makes the functions `constexpr`: with GCC 16.2
+  all six tables of its main compile without the patch, and none of the three tried from the Dawn that IREE takes does.
 
 [iree#25573](https://github.com/iree-org/iree/pull/25573) is left out on purpose: on 3.15.0 it breaks depthwise convolutions.
 [iree#25247](https://github.com/iree-org/iree/pull/25247) and [iree#25264](https://github.com/iree-org/iree/pull/25264) are

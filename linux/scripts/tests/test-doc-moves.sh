@@ -11,7 +11,7 @@ _fixture() {
   local d s; d="$(mktemp -d)"
   mkdir -p "${d}/${D}sub" "${d}/tools/gate" "${d}/.github"
   # The gates find the hub as two levels above themselves, and import these beside them.
-  for s in docs/scripts/verify_doc_moves.py docs/scripts/verify_doc_links.py docs/scripts/consumer_doc_links.py \
+  for s in docs/scripts/verify_doc_moves.py docs/scripts/verify_doc_links.py docs/scripts/consumer_doc_links.py docs/scripts/changelog_entries.py \
            linux/scripts/gate_scope.py linux/scripts/quality_allow.py; do
     cp "${REPO_ROOT}/${s}" "${d}/tools/gate/"
   done

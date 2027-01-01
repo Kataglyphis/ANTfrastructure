@@ -180,12 +180,42 @@ code_quality_find_clang_tidy_files() {
   _code_quality_find_extension_sources CODE_QUALITY_CLANG_TIDY_EXTENSIONS "${_CQ_UNIT_EXTENSIONS}" "$@"
 }
 
+# <unit count> <unit>... <header>...: the units that reach no module, neither themselves nor through the headers given.
+_code_quality_units_without_modules() {
+  awk -v units="$1" '
+    # An include names the end of a path, so a file is known by every end of its own.
+    function mark(file, rest, cut) {
+      modular[file] = 1
+      for (rest = "/" file; ; rest = substr(rest, cut + 1)) {
+        named[rest] = 1
+        if (!(cut = index(substr(rest, 2), "/"))) return
+      }
+    }
+    /^[[:space:]]*(export[[:space:]]+)?(module|import)[[:space:]]+[[:alnum:]_<"]/ { if (!(FILENAME in modular)) mark(FILENAME) }
+    /^[[:space:]]*#[[:space:]]*include[[:space:]]*[<"]/ {
+      split($0, part, /[<">]/)
+      sub(/^(\.\.?\/)+/, "", part[2])
+      includer[++count] = FILENAME
+      included[count] = "/" part[2]
+    }
+    END {
+      do {
+        grew = 0
+        for (i = 1; i <= count; i++) {
+          if ((included[i] in named) && !(includer[i] in modular)) { mark(includer[i]); grew = 1 }
+        }
+      } while (grew)
+      for (i = 1; i <= units; i++) if (!(ARGV[i] in modular)) print ARGV[i]
+    }' "${@:2}"
+}
+
 # IWYU's own clang cannot load the build's module files, so it reads only units that neither declare nor import one.
 code_quality_find_iwyu_files() {
-  local file
-  while IFS= read -r file; do
-    grep -qE '^[[:space:]]*(export[[:space:]]+)?(module|import)[[:space:]]+[[:alnum:]_<"]' "${file}" || printf '%s\n' "${file}"
-  done < <(code_quality_find_clang_tidy_files "$@")
+  local units=() headers=()
+  mapfile -t units < <(code_quality_find_clang_tidy_files "$@")
+  [[ ${#units[@]} -gt 0 ]] || return 0
+  mapfile -t headers < <(_code_quality_name_predicate h hh hpp hxx ipp inl; _code_quality_find_sources "$@")
+  _code_quality_units_without_modules "${#units[@]}" "${units[@]}" "${headers[@]}"
 }
 
 # Tracked files, not `dart format .`: CI installs Flutter inside the workspace, and the walk would reformat it.

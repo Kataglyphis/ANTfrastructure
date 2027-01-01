@@ -115,6 +115,21 @@ def selection_record(args: argparse.Namespace) -> dict[str, str]:
     return {"mutation_scope": args.scope, "selection_sha256": args.selection_sha256}
 
 
+def lane_payload(args: argparse.Namespace, tree: str) -> bytes:
+    """A replayed lane of a workflow file: the tree fixes its commands, and the digest names the image they ran in."""
+    if not re.fullmatch(r"[\w.-]+\.ya?ml", args.lane) or not re.fullmatch(r"sha256:[0-9a-f]{64}", args.image_digest):
+        raise Refused("a lane needs the file name of its workflow and the --image-digest it ran in")
+    if args.gate:
+        raise Refused("a lane's receipt names no preflight gate")
+    body = {"schema": SCHEMA, "tree": tree, "head": git("rev-parse", "HEAD", cwd=args.root), "gates": [f"lane:{args.lane}"],
+            "image_digest": args.image_digest, "toolchain": toolchain(), "created": now()}
+    return (json.dumps(body, indent=1, sort_keys=True) + "\n").encode()
+
+
+def now() -> str:
+    return datetime.datetime.now(datetime.UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
 def build_payload(args: argparse.Namespace, tree: str, gates: list[str]) -> bytes:
     ran = sorted(set(args.gate))
     if args.mutation_shard:
@@ -123,7 +138,7 @@ def build_payload(args: argparse.Namespace, tree: str, gates: list[str]) -> byte
         raise Refused("no full gate ran, so there is nothing to prove")
     body = {"schema": SCHEMA, "tree": tree, "head": git("rev-parse", "HEAD", cwd=args.root), "gates": ran,
             "gate_list_sha256": list_digest(gates), "toolchain": toolchain(),
-            "created": datetime.datetime.now(datetime.UTC).strftime("%Y-%m-%dT%H:%M:%SZ")}
+            "created": now()}
     if args.base:
         body["base_tree"] = git("rev-parse", f"{args.base}^{{tree}}", cwd=args.root)
     if "pr-mutations" in ran:
@@ -144,7 +159,7 @@ def cmd_record(args: argparse.Namespace) -> int:
     tree = clean_tree(args.root)
     if tree != args.start_tree:
         raise Refused(f"HEAD's tree moved during the run ({args.start_tree[:12]} -> {tree[:12]})")
-    payload = build_payload(args, tree, gate_list(args.root))
+    payload = lane_payload(args, tree) if args.lane else build_payload(args, tree, gate_list(args.root))
     rid = store(args.root, tree, payload, sign(payload, key))
     print(f"proof-receipt: {rid} proves {len(json.loads(payload)['gates'])} gate(s) on tree {tree[:12]}")
     return 0
@@ -197,6 +212,29 @@ def check_receipt(body: dict, folder: str, tree: str, digest: str) -> None:
         raise Refused(f"{folder}: recorded against another gate list")
 
 
+def cmd_verify_lane(args: argparse.Namespace) -> int:
+    """The ids of the receipts that replayed this lane on this tree, in an image the registry's tag still names."""
+    images = set(re.findall(r"sha256:[0-9a-f]{64}", Path(args.images).read_text(encoding="utf-8")))
+    ids, reasons = [], []
+    for folder in sorted(p for p in Path(args.receipts).iterdir() if p.is_dir()):
+        try:
+            body = verify_one(folder, args.signers, args.principal)
+            if body.get("tree") != args.tree:
+                raise Refused(f"{folder.name}: proves tree {str(body.get('tree'))[:12]}, this run is tree {args.tree[:12]}")
+            if f"lane:{args.lane}" not in body["gates"]:
+                raise Refused(f"{folder.name}: proves {', '.join(body['gates'])[:80]}, not {args.lane}")
+            if body.get("image_digest") not in images:
+                raise Refused(f"{folder.name}: ran in {str(body.get('image_digest'))[:19]}, which the image tag no longer names")
+        except (Refused, OSError, ValueError) as exc:
+            reasons.append(str(exc))
+            continue
+        ids.append(folder.name)
+    if not ids:
+        raise Refused("; ".join(reasons) or "no receipt")
+    print(" ".join(ids))
+    return 0
+
+
 def cmd_verify(args: argparse.Namespace) -> int:
     gates = gate_list(args.root)
     digest, proven, ids, reasons, mutations_ok = list_digest(gates), set(), [], [], False
@@ -233,6 +271,8 @@ def parse(argv: list[str]) -> argparse.Namespace:
     rec.add_argument("--base", default="", help="the base revision a pr-mutations run selected against")
     rec.add_argument("--scope", default="", help="with --gate pr-mutations: the scope --print-scope printed")
     rec.add_argument("--selection-sha256", default="", help="with --gate pr-mutations: the selection_sha256 it printed")
+    rec.add_argument("--lane", default="", help="instead of gates: the workflow file whose lane prove-lane.sh replayed")
+    rec.add_argument("--image-digest", default="", help="with --lane: the digest of the image it ran in")
     rec.add_argument("--key", default="")
     push = sub.add_parser("push", help="push the receipts of a tree (default: HEAD's)")
     push.add_argument("--remote", default="origin")
@@ -244,15 +284,21 @@ def parse(argv: list[str]) -> argparse.Namespace:
     ver.add_argument("--scope", default="full", choices=("full", "selected"),
                      help="the pull request's mutation scope; only a full mutation run proves a full one")
     ver.add_argument("--selection-sha256", default="", help="the selection_sha256 of the pull request's scope")
-    ver.add_argument("--receipts", required=True, help="one sub-directory per receipt")
-    ver.add_argument("--signers", required=True, help="an ssh-keygen allowed_signers file")
-    ver.add_argument("--principal", required=True)
+    lane = sub.add_parser("verify-lane", help="print the ids of the receipts that replayed a workflow file's lane, or refuse")
+    lane.add_argument("--tree", required=True)
+    lane.add_argument("--lane", required=True)
+    lane.add_argument("--images", required=True, help="a file with every digest the registry names for the image tag")
+    for reader in (ver, lane):
+        reader.add_argument("--receipts", required=True, help="one sub-directory per receipt")
+        reader.add_argument("--signers", required=True, help="an ssh-keygen allowed_signers file")
+        reader.add_argument("--principal", required=True)
     return ap.parse_args(argv)
 
 
 def main(argv: list[str]) -> int:
     args = parse(argv)
-    handler = {"tree": cmd_tree, "record": cmd_record, "push": cmd_push, "verify": cmd_verify}[args.cmd]
+    handler = {"tree": cmd_tree, "record": cmd_record, "push": cmd_push, "verify": cmd_verify,
+               "verify-lane": cmd_verify_lane}[args.cmd]
     try:
         return handler(args)
     except Refused as exc:

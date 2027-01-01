@@ -168,16 +168,16 @@ the split. Where a rule, a mechanism, a change or a decision goes inside one rep
 | Branches, CI rounds, releases, `release-publish.yml` | [`branch-and-release-strategy.md`](branch-and-release-strategy.md) |
 | A release that does not build the same commit twice, `release-finished.yml` | [`release-build-once.md`](release-build-once.md) |
 | Quick tests for every change, all tests every night | [`quick-and-full-tests.md`](quick-and-full-tests.md) |
-| Bundling small changes; skipping a build that the pull request proved | [`save-runner-time.md`](save-runner-time.md) |
+| Bundling small changes; skipping a build the pull request proved | [`save-runner-time.md`](save-runner-time.md) |
 | Version numbers, tags, release titles, the latest-release badge | [`versioning.md`](versioning.md) |
-| Which lanes run when, per repository | [`ci-build-triggers.md`](ci-build-triggers.md) |
-| Signed local proof receipts that stand in for a pull request's preflight and mutation jobs | [`proof-receipts.md`](proof-receipts.md) |
+| Which lanes run when; small checks in one job | [`ci-build-triggers.md`](ci-build-triggers.md), [`one-lint-job.md`](one-lint-job.md) |
+| Local runs that GitHub then skips | [`proof-receipts.md`](proof-receipts.md), for apps [`lane-receipts.md`](lane-receipts.md) |
 | Reading pipeline status with `gh`; the `develop-red` issues | [`github-cli-pipeline-monitoring.md`](github-cli-pipeline-monitoring.md) |
 | Hub references in consumer workflows, `@develop` and nothing else | [`consumer-workflow-refs.md`](consumer-workflow-refs.md) |
 | Who calls which hub entry point | [`consumer-inventory.md`](consumer-inventory.md) |
 | Weekly fleet health | [`fleet-health.md`](fleet-health.md) |
 | The shared Bash libraries, shell safety, `run-lint-gates.sh`, `run-in-ci-image.sh`, the API generator | [`shared-script-libraries.md`](shared-script-libraries.md) |
-| Python CI lanes, the `uv` traps, the Windows build driver, artifact retention | [`python-ci.md`](python-ci.md) |
+| Python CI lanes, `uv` traps, the Windows driver, artifact retention, speed | [`python-ci.md`](python-ci.md), [`python-lane-speed.md`](python-lane-speed.md) |
 | A CMake product's Windows build with a thin `Build-Windows.ps1` | [`cmake-product-build.md`](cmake-product-build.md) |
 | A Python app as a relocatable folder and its packages | [`python-app-bundles.md`](python-app-bundles.md) |
 | An app package's description, licence, version history and update address | [`app-package-metadata.md`](app-package-metadata.md) |
@@ -245,7 +245,7 @@ Records hold history, not instructions. A live rule found only here moves to its
 | Record | Page |
 |---|---|
 | Open gaps in the published images | [`../BACKLOG.md`](../BACKLOG.md) |
-| What changed | [`../CHANGELOG.md`](../CHANGELOG.md) |
+| What changed | [`../CHANGELOG.md`](../CHANGELOG.md), [`changelog-entries.md`](changelog-entries.md) |
 | What the images leave out on purpose, and closed checks | [`image-decisions.md`](image-decisions.md) |
 | What to read in a running chain's log | [`build-watch-list.md`](build-watch-list.md) |
 | Open refactor work: Linux, Windows | [`refactoring-backlog.md`](refactoring-backlog.md), [`windows-refactor-backlog.md`](windows-refactor-backlog.md) |

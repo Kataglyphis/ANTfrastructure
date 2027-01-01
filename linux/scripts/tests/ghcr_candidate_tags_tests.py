@@ -37,7 +37,8 @@ class SelectTests(unittest.TestCase):
 class UnreferencedTests(unittest.TestCase):
     def test_only_versions_named_by_nothing_but_the_changelog_history_are_deleted(self) -> None:
         rows = [{'tags': ['candidate-a'], 'named_in': []},
-                {'tags': ['candidate-b', 'candidate-c'], 'named_in': ['CHANGELOG.md', 'docs/changelog-archive-2026-11-12.md']},
+                {'tags': ['candidate-b', 'candidate-c'], 'named_in': ['CHANGELOG.md', 'changelog.d/2026-12-31-new.md',
+                                                                             'docs/changelog-archive-2026-11-12.md']},
                 {'tags': ['candidate-d'], 'named_in': ['docs/changelog-archive-2026-11-12.md', 'docs/image-acceptance.md']},
                 {'tags': ['candidate-e'], 'named_in': ['BACKLOG.md']},
                 {'tags': ['candidate-f'], 'named_in': ['linux/CHANGELOG.md']}]

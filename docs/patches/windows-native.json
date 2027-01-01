@@ -675,10 +675,10 @@
   "status": {
    "state": "not-filed",
    "refs": [],
-   "note": "master still has it"
+   "note": "clang-cl only; master still has it"
   },
   "retired_by": "HAILORT_VERSION at the first code drop with the fix",
-  "next": "one forum post with the four patches",
+  "next": "keep local",
   "evidence": [
    "docs/upstream-windows-native.md#wn28"
   ]
@@ -697,10 +697,10 @@
   "status": {
    "state": "not-filed",
    "refs": [],
-   "note": "master still has it"
+   "note": "clang-cl only; master still has it"
   },
   "retired_by": "HAILORT_VERSION at the first code drop with the fix",
-  "next": "one forum post with the four patches",
+  "next": "keep local",
   "evidence": [
    "docs/upstream-windows-native.md#wn28"
   ]
@@ -719,10 +719,10 @@
   "status": {
    "state": "not-filed",
    "refs": [],
-   "note": "master still has it"
+   "note": "clang-cl only; master still has it"
   },
   "retired_by": "HAILORT_VERSION at the first code drop with the fix",
-  "next": "one forum post with the four patches",
+  "next": "keep local",
   "evidence": [
    "docs/upstream-windows-native.md#wn28"
   ]
@@ -741,10 +741,10 @@
   "status": {
    "state": "not-filed",
    "refs": [],
-   "note": "master still has it"
+   "note": "clang-cl only; master still has it"
   },
   "retired_by": "HAILORT_VERSION at the first code drop with the fix",
-  "next": "one forum post with the four patches",
+  "next": "keep local",
   "evidence": [
    "docs/upstream-windows-native.md#wn28"
   ]

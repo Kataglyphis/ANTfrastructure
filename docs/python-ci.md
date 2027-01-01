@@ -58,9 +58,8 @@ an empty Python scope fails in either mode. Local entry point:
 
 ## Compiler caching during packaging
 
-Python packaging cache prefixes stay command-scoped. With `PYTHON_BUILD_COMPILER_CACHE=on`, pass
-explicit single-executable `CC` and `CXX`, use the shared resolver and preserve callback bindings
-and raw failures. Never export the cache-prefixed compiler strings into package assembly.
+Python packaging cache prefixes stay command-scoped. Never export the cache-prefixed compiler strings
+into package assembly.
 
 `PYTHON_BUILD_COMPILER_CACHE=on` opts the Linux packaging driver into the shared
 `ci-compiler-cache.sh` command scope. Supply `CC` and `CXX` as single compiler executables,
@@ -83,6 +82,7 @@ This transports the launchers; it does not prove a compile or a cache hit. Prese
 cache statistics with `capture-sccache-command.sh` and drain the configured shared level
 before ending a real build. The fixture suite proves scope, quoting, raw failures and
 production call wiring without a native compiler, network, S3 service or real wheel build.
+`ci_tests.sh` reads the same switch; [the lane's speed](python-lane-speed.md) has the cache between runs.
 
 ## Test artifact uploads
 
