@@ -18,6 +18,17 @@ GPU stage took between half an hour and an hour to upload.
 its own store. The pin is `CRANE_VERSION` in `tool-pins.env`. The chain downloads it once per host and checks its
 SHA256.
 
+## The same content keeps its digest
+
+BuildKit can hold two cache records for one step. A stage that comes wholly from the cache then has the same layers as
+before, but other timestamps in its config, and so a new digest. BuildKit finds a child's steps by the parent's digest,
+so every child stage builds again. Once that cost android half an hour.
+
+So `linux/scripts/lib/keep-stage-digest.py` compares the layout with the stage's last manifest and config. When only
+timestamps and the embedded cache differ, the layout gets the old manifest and config back. Any other difference in a
+layer, a setting or an annotation is new content. The memory is two small files per tag in
+`~/.cache/opencode/cross-stage-contexts-digests/`. Without it the stage only keeps its new digest.
+
 ## Rules
 
 - The runtime stage waits for every upload. The package build and the wheels name the android image by its registry
@@ -46,4 +57,4 @@ how long the chain still waited at the end.
 
 `linux/scripts/tests/test-stage-uploads.sh` runs the real stage functions with a stub `nerdctl` and a stub `crane`. It
 covers the order, the digest check, retries, a full disk and a chain that fails. It does not cover BuildKit's export or a
-real registry.
+real registry. `test-keep-stage-digest.sh` covers the kept digest over written layouts.

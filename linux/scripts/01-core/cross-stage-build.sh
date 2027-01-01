@@ -556,10 +556,21 @@ _cross_stage_uploads_prepare() {
   mkdir -p "${_CROSS_STAGE_LAYOUT}"
 }
 
+# <label> <tag>: the same content keeps its digest, or every child stage builds again: docs/stage-uploads.md#the-same-content-keeps-its-digest
+_cross_stage_keep_digest() {
+  local label="$1" name="${2##*:}" said
+  if ! said="$(python3 -B "${_CROSS_STAGE_BUILD_SH_DIR}/../lib/keep-stage-digest.py" "${_CROSS_STAGE_LAYOUT}" "${CROSS_CONTEXT_ROOT}-digests/${name}" 2>&1)"; then
+    warn "[stage ${label}] ${said}; it keeps its new digest"
+    return 0
+  fi
+  log "[stage ${label}] ${said}"
+}
+
 # <stage> <arch> <label> <tag>: pins the layout's own digest and queues its upload.
 _cross_stage_uploads_record() {
   local stage="$1" arch="$2" label="$3" tag="$4" digest name
   if [ -n "${_CROSS_STAGE_LAYOUT:-}" ]; then
+    _cross_stage_keep_digest "${label}" "${tag}"
     digest="$(oci_layout_digests "${_CROSS_STAGE_LAYOUT}")"
     if ! [[ "${digest}" =~ ^sha256:[0-9a-f]{64}$ ]]; then
       warn "[stage ${label}] its layout ${_CROSS_STAGE_LAYOUT} names ${digest:-no manifest}, not one; nothing to pin"

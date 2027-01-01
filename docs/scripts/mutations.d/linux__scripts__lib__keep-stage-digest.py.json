@@ -1,0 +1,42 @@
+[
+ {
+  "id": "lib.stage-digest-ignores-cache-times",
+  "target": "linux/scripts/lib/keep-stage-digest.py",
+  "find": "TIMED_KEYS = (\"created\", \"moby.buildkit.cache.v0\")",
+  "replace": "TIMED_KEYS = (\"created\",)",
+  "test": "bash linux/scripts/tests/test-keep-stage-digest.sh",
+  "why": "the embedded cache holds creation times, so no digest would ever be kept"
+ },
+ {
+  "id": "lib.stage-digest-sees-settings",
+  "target": "linux/scripts/lib/keep-stage-digest.py",
+  "find": "if old is None or content(*old) != content(manifest, config):",
+  "replace": "if old is None or content(*old)[0] != content(manifest, config)[0]:",
+  "test": "bash linux/scripts/tests/test-keep-stage-digest.sh",
+  "why": "a changed ENV with the same layers would ship the old settings"
+ },
+ {
+  "id": "lib.stage-digest-sees-parent",
+  "target": "linux/scripts/lib/keep-stage-digest.py",
+  "find": "    outer.pop(\"config\", None)\n",
+  "replace": "    outer.pop(\"config\", None)\n    outer.pop(\"annotations\", None)\n",
+  "test": "bash linux/scripts/tests/test-keep-stage-digest.sh",
+  "why": "the parent stamp would name a stale ancestor"
+ },
+ {
+  "id": "lib.stage-digest-checks-memory",
+  "target": "linux/scripts/lib/keep-stage-digest.py",
+  "find": "if json.loads(manifest)[\"config\"][\"digest\"] == digest_of(config) else None",
+  "replace": "if True else None",
+  "test": "bash linux/scripts/tests/test-keep-stage-digest.sh",
+  "why": "a half-written memory must not replace the manifest"
+ },
+ {
+  "id": "lib.stage-digest-complete-layout",
+  "target": "linux/scripts/lib/keep-stage-digest.py",
+  "find": "    for data in old:\n",
+  "replace": "    for data in old[:1]:\n",
+  "test": "bash linux/scripts/tests/test-keep-stage-digest.sh",
+  "why": "the layout would name a config that is not in it"
+ }
+]
