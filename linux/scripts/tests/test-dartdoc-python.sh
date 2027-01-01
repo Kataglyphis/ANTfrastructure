@@ -59,11 +59,21 @@ t_assert_contains "${out}" "rc=0"
 t_assert_eq 0 "$(printf '%s\n' "${out}" | grep -cx venv)" "nothing is downloaded when python3 has it"
 t_assert_contains "$(_prepare "${PIN}" "${NO_IMAGE}")" "python=${_WORK}/py."
 
+t_case "an image from before the last pin is used as long as the major version is the same"
+out="$(_prepare "${PIN%%.*}.0.1" "${IMAGE}" CI=true)"
+t_assert_contains "${out}" "python=${_WORK}/py."
+t_assert_contains "${out}" "rc=0"
+t_assert_eq 0 "$(printf '%s\n' "${out}" | grep -cx venv)"
+t_assert_contains "$(_prepare "$((${PIN%%.*} + 1)).0.0" "${IMAGE}" CI=true)" "rc=1" "another major version is refused"
+
+t_case "a workstation without the image takes only the pinned version"
+t_assert_eq 1 "$(_prepare "${PIN%%.*}.0.1" "${NO_IMAGE}" | grep -cx venv)"
+
 t_case "CI never downloads the parser: it fails and names the gap"
 out="$(_prepare absent "${NO_IMAGE}" CI=true)"
 t_assert_contains "${out}" "rc=1"
 t_assert_eq 0 "$(printf '%s\n' "${out}" | grep -cx venv)"
-t_assert_contains "$(_prepare 0.0.1 "${NO_IMAGE}" CI=true)" "rc=1" "another version is not the pinned one"
+t_assert_contains "$(_prepare 0.0.1 "${NO_IMAGE}" CI=true)" "rc=1" "another major version is not the pinned one"
 
 t_case "inside the image (its /opt/venv) a missing parser fails too, CI or not"
 out="$(_prepare absent "${IMAGE}")"
@@ -205,6 +215,7 @@ t_assert_fails _image_install BUILD_MODE=native UV_CHECK_RC=2 UV_CHECK_OUT='erro
 
 t_case "uv's own report on a venv whose markdown-it-py a requirer rejects fails the check"
 t_needs uv command -v uv
+t_needs "a venv with bin/python, which Windows does not make" test ! -d /c/Windows
 _RV="${_WORK}/requirers-venv" _RV_SITE=""
 if UV_CACHE_DIR="${_WORK}/uv-cache" UV_PYTHON_DOWNLOADS=never uv venv --offline -q --python "${REAL_PY}" "${_RV}" >/dev/null 2>&1; then
   _RV_SITE="$("${_RV}/bin/python" -c 'import sysconfig; print(sysconfig.get_paths()["purelib"])' 2>/dev/null)"

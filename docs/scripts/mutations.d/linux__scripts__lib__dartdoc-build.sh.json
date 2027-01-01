@@ -74,10 +74,18 @@
  {
   "id": "lib.dartdoc-python-version-checked",
   "target": "linux/scripts/lib/dartdoc-build.sh",
-  "find": "sys.exit(markdown_it.__version__ != sys.argv[1])",
+  "find": "sys.exit(have != want)",
   "replace": "sys.exit(0)",
   "test": "bash linux/scripts/tests/test-dartdoc-python.sh",
-  "why": "the renderer is written against one parser version; any markdown_it that imports is not that version"
+  "why": "the renderer is written against one major version of the parser; any markdown_it that imports is not that one"
+ },
+ {
+  "id": "lib.dartdoc-python-image-before-the-pin",
+  "target": "linux/scripts/lib/dartdoc-build.sh",
+  "find": "_dartdoc_build_has_parser \"${python}\" \"${pin}\" 1 ||",
+  "replace": "false ||",
+  "test": "bash linux/scripts/tests/test-dartdoc-python.sh",
+  "why": "a pin moves before the image that carries it, and no consumer's docs may be red for that time"
  },
  {
   "id": "lib.dartdoc-python-ci-never-downloads",

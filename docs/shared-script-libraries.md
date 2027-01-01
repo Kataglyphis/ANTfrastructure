@@ -1152,8 +1152,9 @@ recording executables; it does not substitute for that real documentation build.
 2. `python3`, when it imports `markdown_it` at exactly the version
    `quality/dartdoc/uv.lock` pins. In the image that is
    `/opt/venv/bin/python3` (see [The parser in the image](#the-parser-in-the-image));
-3. otherwise, with `CI=true` or inside the image (`/opt/venv` exists), it fails:
-   `python3 (...) lacks markdown-it-py <version>; CI and the image never download it`;
+3. with `CI=true` or inside the image (`/opt/venv` exists), a `python3` with the same major version.
+   It warns, as pins move before images. Else it fails:
+   `python3 (...) lacks markdown-it-py <major>; CI and the image never download it`;
 4. on a workstation without the image, a uv venv at `DARTDOC_BUILD_VENV_DIR` with
    the parser and dependencies locked by `quality/dartdoc/uv.lock`. An explicit
    `DARTDOC_BUILD_REQUIREMENTS` still installs the caller's requirements file.
@@ -1162,9 +1163,8 @@ recording executables; it does not substitute for that real documentation build.
 
 `_dartdoc_build_locked_pin` reads the pin from a throwaway `uv-lock-export.sh`
 export of `quality/dartdoc/uv.lock`, which needs `uv`. A copied `dartdoc-build.sh`
-must carry `quality/dartdoc/`, `uv-lock-export.sh` and `python_uv.sh`. Suite: `tests/test-dartdoc-python.sh` checks
-the image policy, workstation selection, override and install failure; it does
-not download from a package index.
+must carry `quality/dartdoc/`, `uv-lock-export.sh` and `python_uv.sh`.
+Suite: `tests/test-dartdoc-python.sh`; it downloads nothing.
 
 #### The parser in the image
 
