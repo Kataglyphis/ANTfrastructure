@@ -49,13 +49,24 @@ t_assert_contains "${out}" "QUEUE ${first}"
 
 t_case "the layout stays complete: its index names a manifest and a config that are there, by hash and size"
 t_assert_eq "ok" "$(python3 - "${W}/out" <<'PY'
-import hashlib, json, pathlib, sys
-root = pathlib.Path(sys.argv[1]); entry = json.loads((root / "index.json").read_text())["manifests"][0]
+import hashlib
+import json
+import pathlib
+import sys
+
+root = pathlib.Path(sys.argv[1])
+entry = json.loads((root / "index.json").read_text())["manifests"][0]
+
+
 def blob(d):
     data = (root / "blobs/sha256" / d["digest"][7:]).read_bytes()
-    assert hashlib.sha256(data).hexdigest() == d["digest"][7:] and len(data) == d["size"], d
+    if hashlib.sha256(data).hexdigest() != d["digest"][7:] or len(data) != d["size"]:
+        sys.exit(f"{d} is not in the layout")
     return data
-blob(json.loads(blob(entry))["config"]); print("ok")
+
+
+blob(json.loads(blob(entry))["config"])
+print("ok")
 PY
 )"
 
