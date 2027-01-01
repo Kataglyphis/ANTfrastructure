@@ -29,3 +29,5 @@
   submodules come now, eight at a time, as on Windows.
 - ONNX Runtime for Android no longer compiles its own test programs, which no image runs or ships.
 - `-Renew` flushes the old file before it checks that the file is empty, because a write still in the cache has no blocks yet.
+- PyGObject's build in the amd64 image waited 134 s for the same reason: Meson found sccache on its own and asked a server that
+  did not run. The step names its compiler now.

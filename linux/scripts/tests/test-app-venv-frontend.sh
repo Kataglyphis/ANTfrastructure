@@ -37,6 +37,15 @@ t_assert_eq " " "$(_held pytorch-cu134 app)" "the nvidia image keeps it"
 t_assert_eq " " "$(_held pytorch-rocm10 .)" "no lock, nothing to hold out"
 t_assert_contains "$(t_fn_src "${ASSEMBLE}" install_project_environment)" $'build_uv_sync_args sync_args locked_skip_packages\n  hold_out_cuda_stack sync_args\n  run_uv_sync' "it runs before the sync"
 
+t_case "PyGObject builds with a named compiler, so Meson puts no cache before it"
+_gi="$(t_fn_src "${ASSEMBLE}" install_pygobject)" || exit 1
+# _pygobject <status of import gi> [VAR=value...]
+_pygobject() { local have="$1"; shift; env -u CC -u CXX "$@" HAVE="${have}" bash -c 'python3() { return "${HAVE}"; }; uv() { echo "CC=${CC:-} CXX=${CXX:-} uv $*"; }'$'\n'"${_gi}"$'\n''install_pygobject' 2>&1; }
+t_assert_eq "CC=cc CXX=c++ uv pip install PyGObject" "$(_pygobject 1)"
+t_assert_eq "CC=/opt/gcc/bin/gcc CXX=/opt/gcc/bin/g++ uv pip install PyGObject" "$(_pygobject 1 CC=/opt/gcc/bin/gcc CXX=/opt/gcc/bin/g++)" "a foreign arch keeps its own"
+t_assert_eq "PyGObject already installed (system package), skipping pip install" "$(_pygobject 0)"
+t_assert_contains "$(t_fn_src "${ASSEMBLE}" install_project_environment)" $'\n  install_pygobject\n' "the environment installs it"
+
 t_case "VENV-SET's contract holds frontend on amd64 and arm64, and leaves it out on riscv64"
 t_assert_eq "ml-ai docs frontend" "$(_rt '_venv_contract_extras amd64')" "amd64"
 t_assert_eq "ml-ai docs frontend" "$(_rt '_venv_contract_extras arm64')" "arm64"
