@@ -430,7 +430,9 @@ class StartPage:
         for line in section.splitlines():
             cells = [c.strip() for c in line.strip().strip("|").split("|")]
             if line.startswith("|") and len(cells) == 2:
-                found += [(cells[0], m.group(1), m.group(2)) for m in LINK.finditer(cells[1])]
+                # A topic may link a page too, and the card shows it as it is written here.
+                topic = rewrite(cells[0], "README.md", self.linker)
+                found += [(topic, m.group(1), m.group(2)) for m in LINK.finditer(cells[1])]
         return found
 
     def cards(self, section: str) -> str:

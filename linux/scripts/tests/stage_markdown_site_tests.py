@@ -141,6 +141,13 @@ class StageTests(unittest.TestCase):
         self.assertEqual(S.without_title('Scenes: how they load', 'Scenes'), 'How they load')
         self.assertEqual(S.without_title('Scenes and lights', 'Scenes'), 'Scenes and lights')
 
+    def test_a_link_in_a_topic_stays_on_the_site(self) -> None:
+        linker = S.Linker(REPO, 'develop', [*self.pages, 'LICENSE'], self.pages, base='lab/')
+        row = '| See [notes](lab/notes.md#part) and [terms](LICENSE) | [x](lab/README.md) |\n'
+        cards = S.StartPage(self.root, linker, api=False).cards('## Documentation\n\n' + row)
+        terms = 'https://github.com/Owner/Thing/blob/develop/LICENSE'
+        self.assertIn(f'See [notes](notes.md#part) and [terms]({terms})', cards)
+
     def test_shown_images_are_published_wherever_they_lie(self) -> None:
         self.assertTrue((self.dest / 'lab/plot.png').is_file())
         self.assertTrue((self.dest / S.EXTRA / 'lab/photo.webp').is_file())
