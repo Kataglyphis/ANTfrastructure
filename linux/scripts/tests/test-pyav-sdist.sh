@@ -15,7 +15,7 @@ download_verified_file() {
   mkdir -p "${W}/tree/av-${PYAV_VERSION}" && : > "${W}/tree/av-${PYAV_VERSION}/setup.py"
   tar -czf "$3" -C "${W}/tree" "av-${PYAV_VERSION}"
 }
-_fetch() { ( SCRIPT_DIR="${1}" PYAV_SRC="${W}/src"; pyav_fetch ) 2>&1; }
+_fetch() { ( export SCRIPT_DIR="${1}" PYAV_SRC="${W}/src"; pyav_fetch ) 2>&1; }
 
 t_case "the pinned PyAV has its sdist's checksum beside the script"
 PYAV_VERSION="$(sed -n 's/^PYAV_VERSION=//p' "${TESTS_DIR}/../01-core/versions.env")"
@@ -32,7 +32,7 @@ t_assert_fails test -e "${W}/asked"
 t_case "an extension without an init function is refused: lld links GCC's slim LTO objects to nothing"
 t_needs "a C compiler, readelf and python3" bash -c 'command -v gcc readelf python3'
 eval "$(t_fn_src "${SH}" pyav_exports_module)"
-BUILD_PYTHON=python3
+export BUILD_PYTHON=python3
 _wheel() {
   mkdir -p "${W}/$1/av"
   printf '%s\n' "$2" | gcc -shared -fPIC -x c -o "${W}/$1/av/_bundle.so" -
@@ -47,7 +47,7 @@ t_assert_contains "$(t_fn_src "${SH}" pyav_build_wheel)" "-ffat-lto-objects"
 t_case "a PyAV that does not build stops the stage"
 for _fn in pyav_preflight pyav_install_build_requirements pyav_fetch pyav_report pyav_build_free_threaded_wheel; do eval "${_fn}() { :; }"; done
 pyav_build_wheel() { return 1; }
-PYAV_WHEELS_DIR="${W}/w" PYAV_FT_WHEELS_DIR="${W}/ft" FFMPEG_PREFIX=/x
+export PYAV_WHEELS_DIR="${W}/w" PYAV_FT_WHEELS_DIR="${W}/ft" FFMPEG_PREFIX=/x
 t_assert_eq "ERR PyAV wheel not built: setup.py bdist_wheel failed (see the log above) rc=1" "$( (main) 2>&1 | tr '\n' ' '; echo "rc=${PIPESTATUS[0]}")"
 
 t_summary

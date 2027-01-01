@@ -183,7 +183,7 @@ pyav_exports_module() {
     dir="$(mktemp -d)"
     "${BUILD_PYTHON}" -m zipfile -e "$1" "${dir}" || return 1
     while IFS= read -r so; do
-        readelf -Ws --dyn-syms "${so}" | grep -Eq -e ' (GLOBAL|WEAK) +DEFAULT +[0-9]+ PyInit_' || { rm -rf "${dir}"; return 1; }
+        grep -Eq -e ' (GLOBAL|WEAK) +DEFAULT +[0-9]+ PyInit_' < <(readelf -Ws --dyn-syms "${so}") || { rm -rf "${dir}"; return 1; }
         found=1
     done < <(find "${dir}" -name '*.so')
     rm -rf "${dir}"

@@ -256,7 +256,7 @@ t_assert_eq "-t repo:runtime-arm64 --output type=docker,compression=zstd,oci-med
 
 t_case "append_runtime_image_output emits no label when nothing is recordable, and leaves the packing to nerdctl for gzip"
 _out=()
-( CROSS_RUN_ID="" CROSS_LAYER_COMPRESSION=gzip ; append_runtime_image_output _out "repo:runtime-arm64" 1 "" "" ; printf '%s' "${_out[*]}" ) \
+( CROSS_RUN_ID="" ; export CROSS_LAYER_COMPRESSION=gzip ; append_runtime_image_output _out "repo:runtime-arm64" 1 "" "" ; printf '%s' "${_out[*]}" ) \
   > /tmp/_ario_none.$$ 2>/dev/null
 t_assert_eq "-t repo:runtime-arm64" "$(cat /tmp/_ario_none.$$)"
 rm -f /tmp/_ario_none.$$
