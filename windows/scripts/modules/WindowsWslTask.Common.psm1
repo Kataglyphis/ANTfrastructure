@@ -35,4 +35,19 @@ function Get-WslHostTask {
     return $task
 }
 
-Export-ModuleMember -Function New-WslHostTask, Register-WslHostTask, Get-WslHostTask
+function Install-DefragExeTask {
+    <# .SYNOPSIS Installs a SYSTEM task that runs Windows' defrag.exe with these arguments and nothing else. #>
+    param([string]$Name, [string]$Arguments, [string]$ReaderSid)
+    Assert-HostAdministrator -Message 'Run -Install once from an elevated PowerShell 7.'
+    $definition = New-WslHostTask
+    # A caller ends the defrag at its time budget, which the maintenance worker's task forbids.
+    $definition.Settings.AllowHardTerminate = $true
+    $definition.Settings.ExecutionTimeLimit = 'PT24H'
+    $action = $definition.Actions.Item(1)
+    $action.Path = Join-Path ([Environment]::SystemDirectory) 'defrag.exe'
+    $action.Arguments = $Arguments
+    $task = Register-WslHostTask -Name $Name -Definition $definition -ReaderSid $ReaderSid
+    Write-Host "Installed $($task.Path): $($action.Path) $($action.Arguments)"
+}
+
+Export-ModuleMember -Function New-WslHostTask, Register-WslHostTask, Get-WslHostTask, Install-DefragExeTask
