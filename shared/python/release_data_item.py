@@ -623,7 +623,7 @@ def verify_release(repo: str, prepared: Prepared, release: dict[str, Any]) -> No
     item = prepared.item
     if release.get("tag_name") != item.tag or release.get("draft") is not False:
         raise ReleaseError("existing release must have the exact tag and be non-draft")
-    if release.get("title") != item.tag:
+    if release.get("name") != item.tag:
         raise ReleaseError("existing release title does not equal its tag")
     release_id = release.get("id")
     if type(release_id) is not int or release_id <= 0:
