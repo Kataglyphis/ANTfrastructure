@@ -10,7 +10,7 @@
  {
   "id": "wheels.ft-store-unclassified",
   "target": "linux/scripts/03-media/runtime/free-threaded-store.sh",
-  "find": "    if [ \"$(ft_wheel_verdict \"${d}\")\" = unknown ]; then\n",
+  "find": "    if [ \"$(ft_wheel_verdict \"${d}\")\" = unknown ] && ! _ft_store_pure \"${d}\"; then\n",
   "replace": "    if false; then\n",
   "test": "bash linux/scripts/tests/test-free-threaded-store.sh",
   "why": "a new wheel would ship, natively or cross, without anyone reading its free-threading support"
@@ -22,5 +22,13 @@
   "replace": "",
   "test": "bash linux/scripts/tests/test-free-threaded-store.sh",
   "why": "a cross build without the table would write a record with no verdicts and pass"
+ },
+ {
+  "id": "lib.ft-store-pure-wheel",
+  "target": "linux/scripts/03-media/runtime/free-threaded-store.sh",
+  "find": " && ! _ft_store_pure \"${d}\"; then",
+  "replace": "; then",
+  "test": "bash linux/scripts/tests/test-free-threaded-store.sh",
+  "why": "iree-base-core would need a table row, and that table is read by every media step"
  }
 ]

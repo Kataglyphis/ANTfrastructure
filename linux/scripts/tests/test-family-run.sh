@@ -40,6 +40,7 @@ printf 'build-start %s\n' "${v}" >> "${EVENTS}"
 env | grep -E '^(CHAIN_ARCHES|CHAIN_FROM_STAGE|CHAIN_PUSH|CROSS_RUNTIME_DEFER_PUBLISH|CROSS_RUN_ID|CROSS_VARIANT|CHAIN_LOG)=' | sort > "${FLOW}/env.${v}"
 aw="BUILD_AWAIT_${v}"; [ -z "${!aw:-}" ] || await "${!aw}"
 rmdir "${FLOW}/building"
+[ "${v}" != latest ] || printf '[INFO] [runtime-push] arch=sdk-%s queued epoch=%s tag=x\n' "${CHAIN_ARCHES}" "${SDK_EPOCH}" > "${CHAIN_LOG}"
 printf 'build-end %s\n' "${v}" >> "${EVENTS}"
 rc="BUILD_RC_${v}"; exit "${!rc:-0}"
 EOF
@@ -67,6 +68,7 @@ source "${FAMILY_RUN}"
 source "${STUBS}/await.sh"
 _runtime_local_digest() { printf 'sha256:%s' "${1##*:}"; }
 runtime_image_env_gate() { :; }
+runtime_pack_tag() { :; }
 remove_local_image_if_exists() { printf 'drop %s\n' "$2" >> "${EVENTS}"; }
 runtime_push_tag() {
   local v="${CROSS_VARIANT:-latest}" aw="PUSH_AWAIT_${CROSS_VARIANT:-latest}" rc="PUSH_RC_${CROSS_VARIANT:-latest}"
@@ -82,6 +84,7 @@ cat > "${W}/bin/driver" <<'EOF'
 #!/usr/bin/env bash
 source "${FAMILY_RUN}"
 FR_SELF="${STUBS}/stub-upload" FR_CHAIN_LATEST="${STUBS}/stub-build" FR_CHAIN="${STUBS}/stub-chain" FR_POLL=0.1
+_disk_guard_drop_layers_since() { printf 'drop-layers %s\n' "$1" >> "${EVENTS}"; }
 fr_main --run "$@"
 EOF
 cat > "${W}/bin/starter" <<'EOF'
@@ -104,7 +107,7 @@ chmod +x "${W}"/bin/* "${W}"/fakebin/*
 # flow <name> [VAR=value...] [-- args]: one driver run; sets FLOW, EVENTS, STATE, RC and OUT.
 flow() {
   local arg
-  local -a envs=(DISK_RC=0 INDEX_SECS=0.2 PREPARE_RC=0)
+  local -a envs=(DISK_RC=0 INDEX_SECS=0.2 PREPARE_RC=0 SDK_EPOCH=1700000000)
   FLOW="${W}/$1"
   shift
   for arg in "$@"; do
@@ -153,6 +156,8 @@ t_assert_grep "${FLOW}/index-args.nvidia" ":latest-nvidia --target-arches ${NV_A
 t_assert_grep "${FLOW}/index-args.rocm" ":latest-rocm --target-arches amd64 --manifest-only --push run=${STAMP}-rocm$"
 t_assert_eq "3" "$(t_count_lines "${STATE}/latest.digests" 0)" "the gated digests are pinned"
 
+t_assert_no_grep "${EVENTS}" '^drop-layers' "only a split run clears between builds"
+
 t_case "each build gets its variant's arches, first stage, push choice and run id"
 t_assert_grep "${FLOW}/env.latest" '^CHAIN_ARCHES=amd64,arm64,riscv64$'
 t_assert_grep "${FLOW}/env.latest" '^CHAIN_FROM_STAGE=base$'
@@ -182,6 +187,35 @@ t_assert_grep "${FLOW}/env.nvidia" '^CHAIN_ARCHES=arm64$'
 t_assert_grep "${FLOW}/env.nvidia" "^CROSS_RUN_ID=${STAMP}-nvidia$"
 t_assert_grep "${EVENTS}" '^drop .*:latest-nvidia-amd64$'
 t_assert_no_grep "${EVENTS}" '^drop .*-arm64' "the index still reads the last wrapper"
+t_assert_eq "3" "$(grep -c -E -e '^drop-layers [0-9]+$' "${EVENTS}")" "each build's own layers go"
+t_assert_ok _lt "$(_at "drop-layers [0-9]+")" "$(_at "build-start nvidia" last)"
+
+t_case "a split :latest arch drops what it made after its sdk, which later arches and variants read"
+flow split-latest BUILD_RC_nvidia=1 -- --split-arches
+t_assert_eq "3" "$(grep -c -x -e 'drop-layers 1700000000' "${EVENTS}")"
+
+t_case "a rebuild after a stop also drops what the first build made"
+flow rebuild BUILD_RC_latest=1 -- --split-arches
+flow rebuild SDK_EPOCH=1800000000 BUILD_RC_nvidia=1 -- --split-arches
+t_assert_eq "drop-layers 1700000000" "$(grep -e '^drop-layers' "${EVENTS}" | head -n 1)"
+
+t_case "a run that stopped goes on: an uploaded build is skipped, a failed one is built again under fresh pins"
+flow resume BUILD_RC_rocm=1 -- --from-variant nvidia --split-arches
+t_assert_eq "1" "${RC}"
+printf 'amd64 sha256:old\n' > "${STATE}/rocm.amd64.digests"
+flow resume -- --from-variant nvidia --split-arches
+t_assert_eq "0" "${RC}" "$(_tail)"
+t_assert_eq "build-start rocm" "$(grep -e '^build-start' "${EVENTS}")"
+t_assert_no_grep "${EVENTS}" '^(push-start|index-start) nvidia'
+t_assert_eq "green" "$(cat "${STATE}/verdict")"
+
+t_case "a build whose upload failed is uploaded again, not built again"
+flow reupload PUSH_RC_rocm=1 -- --from-variant rocm --split-arches
+t_assert_eq "1" "${RC}"
+flow reupload -- --from-variant rocm --split-arches
+t_assert_eq "0" "${RC}" "$(_tail)"
+t_assert_no_grep "${EVENTS}" '^build-start'
+t_assert_eq "1" "$(grep -c -e '^index-start rocm' "${EVENTS}")"
 
 t_case "an upload that fails after a later green build still makes the verdict red"
 flow late-red 'PUSH_AWAIT_latest=build-end rocm' PUSH_RC_latest=1
@@ -287,6 +321,16 @@ for _addon in "${_switches[@]}"; do
   t_assert_grep "${CALLS}" "^systemd-run .*-E ${_addon} .*family-run.sh --run "
   t_assert_contains "${OUT}" "--env ${_addon}" "the plan names the switch"
 done
+mkdir -p "${W}/stopped"
+: > "${W}/stopped/pushed.rocm.amd64"
+echo 0 > "${W}/stopped/upload-rocm.amd64.rc"
+DRIVER="${W}/bin/starter" flow start-nothing -- --from-variant rocm --split-arches --resume "${W}/stopped"
+t_assert_contains "${RC} ${OUT}" "no run left its history there"
+t_assert_no_grep "${CALLS}" '^systemd-run'
+echo start > "${W}/stopped/history.log"
+DRIVER="${W}/bin/starter" flow start-resume -- --from-variant rocm --split-arches --resume "${W}/stopped"
+t_assert_contains "${OUT}" "rocm.amd64: uploaded before the stop, skipped"
+t_assert_grep "${CALLS}" "CHAIN_FAMILY_STATE=${W}/stopped "
 DRIVER="${W}/bin/starter" flow start-refused PREPARE_RC=5
 t_assert_eq "5" "${RC}" "a refused prepare is the start's exit code"
 t_assert_no_grep "${CALLS}" '^systemd-run'
@@ -305,10 +349,11 @@ up() {
 }
 _rec() { echo "$*" >> "${W}/up/calls"; }
 _runtime_local_digest() {
-  if [ "${1##*-}" = arm64 ]; then echo sha256:b; else echo "${D_AMD64-sha256:a}"; fi
+  if [ "${1##*-}" = arm64 ]; then echo sha256:b; else echo "${D_AMD64-sha256:a${_PACKED:+-packed}}"; fi
 }
 runtime_image_env_gate() { _rec GATE "$1"; return "${GATE_RC:-0}"; }
-runtime_push_tag() { _rec PUSH "$1"; }
+runtime_push_tag() { _rec PUSH "$1"; return "${PUSH_RC:-0}"; }
+runtime_pack_tag() { _PACKED=1; }
 printf '#!/usr/bin/env bash\nprintf "INDEX %%s run=%%s\\n" "$*" "${CROSS_RUN_ID}" >> "%s"\n' "${W}/up/calls" > "${W}/bin/rec-manifest"
 chmod +x "${W}/bin/rec-manifest"
 export FR_MANIFEST="${W}/bin/rec-manifest"
@@ -321,13 +366,22 @@ t_assert_eq "0" "${RC}"
 t_assert_eq "GATE PUSH GATE PUSH INDEX" "$(cut -d' ' -f1 "${W}/up/calls" | tr '\n' ' ' | sed 's/ $//')"
 t_assert_grep "${W}/up/calls" ":latest-arm64$"
 t_assert_grep "${W}/up/calls" "^INDEX --image .*:latest --target-arches amd64,arm64 --manifest-only --push run=${STAMP}-latest$"
-t_assert_eq "amd64 sha256:a arm64 sha256:b" "$(tr '\n' ' ' < "${FR_STATE}/latest.digests" | sed 's/ $//')"
+t_assert_eq "amd64 sha256:a-packed arm64 sha256:b" "$(tr '\n' ' ' < "${FR_STATE}/latest.digests" | sed 's/ $//')"
 
 t_case "a retry ships only what the chain gated: a moved wrapper is refused before any push"
 : > "${W}/up/calls"
+: > "${FR_STATE}/green.latest"
 D_AMD64=sha256:moved _upload
 t_assert_eq "3" "${RC}"
+t_assert_fails test -e "${FR_STATE}/green.latest"
 t_assert_eq "" "$(cat "${W}/up/calls")"
+
+t_case "a push that broke off after the packing is retried, not refused as a moved wrapper"
+up
+PUSH_RC=1 _upload
+t_assert_eq "1" "${RC}"
+_PACKED=1 _upload
+t_assert_eq "0" "${RC}"
 
 t_case "a missing wrapper or a refused image-env gate pushes nothing"
 up

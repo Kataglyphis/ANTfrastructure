@@ -35,6 +35,14 @@ _ft_store_expected() {
   done < <(_ft_store_dists "${WHEELS_DIR}")
 }
 
+# <dist>: 0 when every wheel of it is pure Python, which holds nothing to classify.
+_ft_store_pure() {
+  local w
+  for w in "${WHEELS_DIR}/$1"-*.whl; do
+    case "${w}" in *-py3-none-any.whl) ;; *) return 1 ;; esac
+  done
+}
+
 # <mode>: rc 1 with every missing or stray twin named.
 ft_store_check_set() {
   local want have bad=0 d
@@ -42,7 +50,7 @@ ft_store_check_set() {
   have="$(_ft_store_dists "${FT_WHEELS_DIR}")"
   # A new wheel is classified before it ships: the table is the only place its verdict is read.
   for d in $(_ft_store_dists "${WHEELS_DIR}"); do
-    if [ "$(ft_wheel_verdict "${d}")" = unknown ]; then
+    if [ "$(ft_wheel_verdict "${d}")" = unknown ] && ! _ft_store_pure "${d}"; then
       echo "ERROR: ${WHEELS_DIR} ships ${d}, which ft_wheel_table does not classify; read its free-threading support and add its row" >&2
       bad=1
     fi

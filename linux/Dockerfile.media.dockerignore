@@ -143,6 +143,7 @@
 !linux/scripts/03-media/build/openvino/install-deps.sh
 !linux/scripts/03-media/build/openvino/openvino-common.sh
 !linux/scripts/03-media/build/pyav/build-pyav.sh
+!linux/scripts/03-media/build/pyav/sdist.sha256
 !linux/scripts/03-media/build/tvm-web/build-tvm-web.sh
 !linux/scripts/03-media/build/web/emscripten-env.sh
 !linux/scripts/03-media/core/arch-flags-*.env

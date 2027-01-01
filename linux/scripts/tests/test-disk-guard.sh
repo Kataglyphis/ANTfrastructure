@@ -751,4 +751,18 @@ t_assert_ok test -f "${_dry}/bc/old-slug/export"
 t_assert_eq "" "$(grep -E -e 'prune|rmi' "${_dry}/calls" || true)" "no store reclaim reached either daemon"
 rm -rf "${_dry}"
 
+t_case "a finished build's layers go by record: newer than the given second, not in use, never a cache mount"
+t_needs "jq" command -v jq
+_dropped="$(t_mktemp)" _listed="$(t_mktemp)"
+_DROP_DU='[{"id":"old","createdAt":"2026-12-31T21:35:52.9Z"},{"id":"own","createdAt":"2026-12-31T21:35:53.355Z"},{"id":"busy","createdAt":"2027-01-01T02:00:00Z","inUse":true}]'
+_disk_guard_buildctl() { case "$1" in du) printf '%s' "${_DROP_DU}"; printf '%s\n' "$*" >> "${_listed}" ;; prune) printf '%s\n' "$*" >> "${_dropped}" ;; esac; }
+_disk_guard_drop_layers_since 1798752953 >/dev/null
+t_assert_eq "prune --filter id==own" "$(cat "${_dropped}")"
+t_assert_eq "0" "$(grep -c -v -e 'type==regular' "${_listed}")" "a cache mount is never listed"
+: > "${_dropped}"
+t_assert_contains "$(_disk_guard_drop_layers_since "" 2>&1)" "its layers stay"
+_DROP_DU='not json'
+t_assert_contains "$(_disk_guard_drop_layers_since 1 2>&1)" "build's layers stay"
+t_assert_eq "" "$(cat "${_dropped}")" "without a time or records nothing is pruned"
+
 t_summary
