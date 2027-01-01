@@ -182,5 +182,13 @@
   "replace": "        id: tests\n        run: bash scripts/linux/ci_tests.sh\n",
   "test": "bash linux/scripts/tests/test-ci-container-marker.sh",
   "why": "an entry script on the bare runner has neither the image nor the marker, and the consumer refuses it"
+ },
+ {
+  "id": "linux-lane.compiler-cache-reaches-packaging",
+  "target": ".github/workflows/python-ci-linux.yml",
+  "find": "            -e SYNC_EXTRAS=${{ matrix.arch == 'riscv64' && inputs.test-extras || '' }}\n            ${{ steps.compiler-cache.outputs.docker-args }}\n",
+  "replace": "            -e SYNC_EXTRAS=${{ matrix.arch == 'riscv64' && inputs.test-extras || '' }}\n",
+  "test": "bash linux/scripts/tests/test-reusable-linux-lane.sh",
+  "why": "the step's container would compile into a cache that dies with it, and every step stays green"
  }
 ]
