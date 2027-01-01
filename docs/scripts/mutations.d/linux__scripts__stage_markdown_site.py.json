@@ -24,6 +24,14 @@
   "why": "the documentation table is the start page's cards; as a table the site opens on a wall of rows"
  },
  {
+  "id": "docs-site.markdown-topic-links",
+  "target": "linux/scripts/stage_markdown_site.py",
+  "find": "                topic = rewrite(cells[0], \"README.md\", self.linker)\n",
+  "replace": "                topic = cells[0]\n",
+  "test": "python3 linux/scripts/tests/stage_markdown_site_tests.py",
+  "why": "a link in the table's first column keeps its repository path and leads nowhere on the built site"
+ },
+ {
   "id": "docs-site.markdown-no-self-link",
   "target": "linux/scripts/stage_markdown_site.py",
   "find": "            head = re.sub(rf\"(?m)^{home}\\s*$\\n?|{home} \u00b7 | \u00b7 {home}\", \"\", head)\n",
