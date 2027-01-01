@@ -82,9 +82,22 @@ hours. `queryOptimizeMetadata` counts one active compaction, and the list stays 
 **Cause.** Unknown. Only this one file is affected; other files compact at once. It was seen after a script
 ended `fsutil` by a timeout on a full list, so never put a timeout on it.
 
-Stopping WSL and closing the file did not end it. A restart of Windows should, but that is not tested.
+Stopping WSL and closing the file did not end it, and hours of waiting did not either.
 
-**Fix without a restart.** Rewrite the most scattered parts of the disk. It needs no elevation:
+**Fix.** Restart Windows, then run `-Compact`. That took the list from 70 % to 39 %. Check the PC's clock afterwards: it was
+an hour off once, and WSL follows it.
+
+**Fix without a restart.** Move the disk into a new file, which has no compaction that hangs:
+
+```powershell
+pwsh -File windows\scripts\host\Repair-WslDisk.ps1 -Renew      # stops WSL until it is done
+```
+
+It copies 10 GB at a time, proves the copy, notes it, and only then frees those 10 GB in the old file. So it needs room for
+one region and 5 GB more. After a crash, run `-Renew` again; until it is done, WSL cannot start. So far it ran on test files
+only, never on a real disk.
+
+**Shorten the list only.** Rewrite the most scattered parts of the disk. It needs no elevation:
 
 ```powershell
 pwsh -File windows\scripts\host\Repair-WslDisk.ps1 -Rewrite    # stops WSL; -TargetPercent 74, -BudgetMinutes 120

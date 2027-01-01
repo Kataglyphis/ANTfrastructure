@@ -222,6 +222,14 @@ Describe 'Repair-WslDisk rewrites the disk under a name WSL cannot attach' {
     }
     $script:heldLeaf = "$(Split-Path $script:rewriteDisk -Leaf).rewriting"
 
+    function Assert-WithheldAtPowerCut {
+        param([scriptblock]$Run, [string]$Advice)
+        $script:fail = 'power cut'
+        $said = & { try { & $Run } catch { "$_" } } 6>&1
+        Assert-Match "power cut.*$Advice|$Advice.*power cut" ($said -join ' ')
+        Assert-True (-not (Test-Path -LiteralPath $script:rewriteDisk)) 'WSL must not find a half written disk'
+    }
+
     It 'stops nothing while WSL is busy' {
         Reset-RewriteDisk; $script:busy = $true
         Assert-Throws { Invoke-WslDiskRewrite -Path $script:rewriteDisk -TargetPercent 50 -BudgetMinutes 1 } -MessagePattern 'Nothing was stopped'
@@ -252,11 +260,8 @@ Describe 'Repair-WslDisk rewrites the disk under a name WSL cannot attach' {
     }
 
     It 'keeps the disk out of reach while a region is open, and the next run goes on' {
-        Reset-RewriteDisk; $script:fail = 'power cut'; $script:open = $true
-        $said = & { try { Invoke-WslDiskRewrite -Path $script:rewriteDisk -TargetPercent 50 -BudgetMinutes 1 } catch { "$_" } } 6>&1
-        Assert-Match 'power cut' ($said -join ' ')
-        Assert-Match 'run -Rewrite again' ($said -join ' ')
-        Assert-True (-not (Test-Path -LiteralPath $script:rewriteDisk)) 'WSL must not find a half written disk'
+        Reset-RewriteDisk; $script:open = $true
+        Assert-WithheldAtPowerCut { Invoke-WslDiskRewrite -Path $script:rewriteDisk -TargetPercent 50 -BudgetMinutes 1 } -Advice 'run -Rewrite again'
         $script:fail = ''; $script:open = $false; $script:steps = @()
         Invoke-WslDiskRewrite -Path $script:rewriteDisk -TargetPercent 50 -BudgetMinutes 1
         Assert-Equal "rewrite $($script:heldLeaf) False" ($script:steps -join '|')
@@ -271,10 +276,8 @@ Describe 'Repair-WslDisk rewrites the disk under a name WSL cannot attach' {
     }
 
     It 'keeps the disk out of reach while it lies in two files' {
-        Reset-RewriteDisk; $script:fail = 'power cut'; $script:moving = $true
-        $said = & { try { Invoke-WslDiskRenewal -Path $script:rewriteDisk } catch { "$_" } } 6>&1
-        Assert-Match 'run -Renew again' ($said -join ' ')
-        Assert-True (-not (Test-Path -LiteralPath $script:rewriteDisk)) 'half of the disk would be missing'
+        Reset-RewriteDisk; $script:moving = $true
+        Assert-WithheldAtPowerCut { Invoke-WslDiskRenewal -Path $script:rewriteDisk } -Advice 'run -Renew again'
     }
 
     It 'fails when the list stays too full' {

@@ -38,6 +38,9 @@ Use `--split-arches` when `--disk-check` refuses a variant's arches together.
   stops it.
 - The index step pulls a freed wrapper again.
 - Retry one arch with `--upload <v>.<arch>`.
+- It writes no [local stage export](build-cache-tiers.md#1-the-tiers), because BuildKit's store holds the steps already. On a
+  WSL disk one media export made 350,000 pieces in 35 minutes, and the [full piece list](wsl-disk-repair.md) ended the
+  build. `CROSS_NO_LOCAL_CACHE_EXPORT=` (empty) turns the export on again.
 
 ## Starting an arch by hand
 

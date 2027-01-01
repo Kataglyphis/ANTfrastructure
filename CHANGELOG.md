@@ -73,6 +73,10 @@
   1.3 GB at most, so it counts 2500 MB now, which gives 15 jobs on the build host.
 - `Repair-WslDisk.ps1 -Maintain` stopped with Windows error 665 on a piece list of 100 %: freeing a block needs room in that
   list. It now rewrites a full list before it frees anything.
+- `Repair-WslDisk.ps1 -Renew` moves the WSL disk into a new file, region by region. It is the cure without a restart for a
+  compaction that hangs inside Windows (error 809), which affects that one file only.
+- `family-run.sh --split-arches` no longer writes the local stage export. One media export made 350,000 pieces in 35 minutes,
+  filled the piece list of the WSL disk and ended a build of ten hours.
 
 ## 2026-12-31 — The dartdoc guide parser moves to markdown-it-py 4.4.0
 

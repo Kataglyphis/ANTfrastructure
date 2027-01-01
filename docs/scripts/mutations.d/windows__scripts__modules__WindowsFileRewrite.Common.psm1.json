@@ -66,9 +66,49 @@
  {
   "id": "host.file-rewrite-room-released",
   "target": "windows/scripts/modules/WindowsFileRewrite.Common.psm1",
-  "find": "finally { Remove-FreeRoomReserve -Path $reserve.Path }",
-  "replace": "finally { }",
+  "find": "\n    } finally { Remove-FreeRoomReserve -Path $reserve.Path }",
+  "replace": "\n    } finally { }",
   "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Shared.FileRewrite.Tests.ps1 -ResultFile logs/code-quality/file-rewrite-mutation.json",
   "why": "the drive would stay full after the repair"
+ },
+ {
+  "id": "host.file-move-proves-copy",
+  "target": "windows/scripts/modules/WindowsFileRewrite.Common.psm1",
+  "find": "if (-not (Test-RegionDigest $Target $At $Range.Length $digest)) {",
+  "replace": "if ($false) {",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Shared.FileRewrite.Tests.ps1 -ResultFile logs/code-quality/file-rewrite-mutation.json",
+  "why": "the old region is freed next, so an unproven copy would be the only one"
+ },
+ {
+  "id": "host.file-move-note-before-freeing",
+  "target": "windows/scripts/modules/WindowsFileRewrite.Common.psm1",
+  "find": "    Write-RegionNote -File \"$Path.fresh.json\" -Note @{ Size = $Size; Done = $Offset + $Length }\n    [KataFileRegion]::Release($Old, $Offset, $Length)",
+  "replace": "    [KataFileRegion]::Release($Old, $Offset, $Length)\n    Write-RegionNote -File \"$Path.fresh.json\" -Note @{ Size = $Size; Done = $Offset + $Length }",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Shared.FileRewrite.Tests.ps1 -ResultFile logs/code-quality/file-rewrite-mutation.json",
+  "why": "after a crash between the two, the next run would copy the freed region as zeros"
+ },
+ {
+  "id": "host.file-move-stray-refused",
+  "target": "windows/scripts/modules/WindowsFileRewrite.Common.psm1",
+  "find": "if ($there) { throw \"$Path.fresh has no note",
+  "replace": "if ($false) { throw \"$Path.fresh has no note",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Shared.FileRewrite.Tests.ps1 -ResultFile logs/code-quality/file-rewrite-mutation.json",
+  "why": "without the note, the move would start over on a file that lost regions"
+ },
+ {
+  "id": "host.file-move-named-already",
+  "target": "windows/scripts/modules/WindowsFileRewrite.Common.psm1",
+  "find": "    if (Test-Path -LiteralPath \"$Path.fresh\") {\n        $reserve",
+  "replace": "    if ($true) {\n        $reserve",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Shared.FileRewrite.Tests.ps1 -ResultFile logs/code-quality/file-rewrite-mutation.json",
+  "why": "the old name holds the only copy then, and the move would free all of it"
+ },
+ {
+  "id": "host.file-move-drained-first",
+  "target": "windows/scripts/modules/WindowsFileRewrite.Common.psm1",
+  "find": "if (-not (Test-FileDrained -Path $Path)) { throw 'The old file",
+  "replace": "if ($false) { throw 'The old file",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Shared.FileRewrite.Tests.ps1 -ResultFile logs/code-quality/file-rewrite-mutation.json",
+  "why": "the old file is deleted next"
  }
 ]

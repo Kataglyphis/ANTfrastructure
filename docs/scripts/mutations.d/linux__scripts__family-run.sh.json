@@ -158,5 +158,13 @@
   "replace": "\"$(basename \"${FR_STATE}\")\" \"$1\"; }",
   "test": "bash linux/scripts/tests/test-family-run.sh",
   "why": "the index refuses wrappers whose run ids differ"
+ },
+ {
+  "id": "lib.family-run-split-no-local-export",
+  "target": "linux/scripts/family-run.sh",
+  "find": "    unit_env+=(--env \"CROSS_NO_LOCAL_CACHE_EXPORT=${CROSS_NO_LOCAL_CACHE_EXPORT-1}\")",
+  "replace": "    :",
+  "test": "bash linux/scripts/tests/test-family-run.sh",
+  "why": "one media export filled the piece list of the WSL disk, and a build of ten hours ended in write errors"
  }
 ]

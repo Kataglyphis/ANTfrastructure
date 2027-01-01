@@ -164,7 +164,7 @@ ft_twin_store_built() {
 
 BUILD_PYTHON="${TMP}/bin/fakepython"
 MAX_JOBS=2
-iree_jobs=3
+export iree_jobs=3
 IREE_REF="v3.11.0"
 STUB_CMAKE_FAIL=""
 STUB_CMAKE_FAIL_AGAIN=""

@@ -182,5 +182,21 @@
   "replace": "if ($false) {",
   "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only Host.WslDiskRepair.Tests.ps1",
   "why": "on a list of 100 % Windows refused to free the first block (error 665), and the repair stopped there"
+ },
+ {
+  "id": "host.wsl-renew-name-withheld",
+  "target": "windows/scripts/host/Repair-WslDisk.ps1",
+  "find": "if (Test-FileMoveOpen -Path $held) {",
+  "replace": "if ($false) {",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only Host.WslDiskRepair.Tests.ps1",
+  "why": "WSL would start on a disk with half of its data"
+ },
+ {
+  "id": "host.wsl-renew-only-mode",
+  "target": "windows/scripts/host/Repair-WslDisk.ps1",
+  "find": "    if ((Test-FileMoveOpen -Path \"$Path.rewriting\") -and $Mode -ne 'Renew') {",
+  "replace": "    if ($false) {",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only Host.WslDiskRepair.Tests.ps1",
+  "why": "a rewrite would then work on a disk that lies in two files"
  }
 ]

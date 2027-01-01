@@ -391,16 +391,20 @@ fr_cmd_upload() {
 
 fr_cmd_start() {
   local tree state
-  local -a args=(--run --from-variant "${FR_FROM}")
+  local -a args=(--run --from-variant "${FR_FROM}") unit_env=()
   [ "${FR_PUSH}" = 1 ] || args+=(--no-push)
-  [ "${FR_SPLIT}" = 0 ] || args+=(--split-arches)
+  if [ "${FR_SPLIT}" = 1 ]; then
+    args+=(--split-arches)
+    # A second copy of every stage is what a small disk cannot hold: docs/family-run.md#a-disk-too-small-for-all-arches
+    unit_env+=(--env "CROSS_NO_LOCAL_CACHE_EXPORT=${CROSS_NO_LOCAL_CACHE_EXPORT-1}")
+  fi
   fr_validate
   fr_print_plan
   tree="$(bash "${FR_CHAIN_LATEST}" --prepare | tail -n 1)" || exit $?
   state="${tree}/logs/family-run/$(date +%Y%m%d-%H%M%S)"
   bash "${FR_SCRIPTS}/run-user-unit.sh" --unit "${CHAIN_FAMILY_UNIT}" --max "${CHAIN_FAMILY_RUNTIME_MAX}" --dir "${tree}" \
     --env "RUNTIME_GATE_JOBS=${RUNTIME_GATE_JOBS}" --env "RUNTIME_EARLY_GATES=${RUNTIME_EARLY_GATES}" \
-    --env "CHAIN_FAMILY_STATE=${state}" --env "CROSS_NO_PUSH_FORCE=${CROSS_NO_PUSH_FORCE:-0}" "${CHAIN_ADDON_ENV[@]}" \
+    --env "CHAIN_FAMILY_STATE=${state}" --env "CROSS_NO_PUSH_FORCE=${CROSS_NO_PUSH_FORCE:-0}" "${unit_env[@]}" "${CHAIN_ADDON_ENV[@]}" \
     -- bash linux/scripts/family-run.sh "${args[@]}"
   echo "family-run: started ${CHAIN_FAMILY_UNIT}; state ${state}"
 }
