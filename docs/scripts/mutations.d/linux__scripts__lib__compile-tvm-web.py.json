@@ -30,5 +30,13 @@
   "replace": "    os.environ.setdefault(\"TVM_HOME\", \"\")\n",
   "test": "bash linux/scripts/tests/test-compile-tvm-web.sh",
   "why": "TVM's linker looks for the image's runtime there"
+ },
+ {
+  "id": "lib.tvm-web-compile-object-code",
+  "target": "linux/scripts/lib/compile-tvm-web.py",
+  "find": "    link.object_format = \"o\"\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-compile-tvm-web.sh",
+  "why": "Emscripten's clang refuses the bitcode of a newer LLVM with \"Invalid record\""
  }
 ]
