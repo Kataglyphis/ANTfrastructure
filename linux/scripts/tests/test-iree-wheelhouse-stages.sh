@@ -104,8 +104,10 @@ for a in "$@"; do
 done
 abi=cp314
 case "$0" in *-cp314t) abi=cp314t ;; esac
+name="$(basename "${proj}")"
+case "${proj}" in */core/python) name="${STUB_CORE_NAME:-core}" ;; esac
 [ -n "${dist}" ] && mkdir -p "${dist}" && \
-  : > "${dist}/iree_base_$(basename "${proj}")-3.11.0-cp314-${abi}-linux_riscv64.whl"
+  : > "${dist}/iree_base_${name}-3.11.0-cp314-${abi}-linux_riscv64.whl"
 exit 0
 EOS
 chmod +x "${TMP}/bin/"*
@@ -201,9 +203,10 @@ _tree_calls() {
 # ── native lane ──────────────────────────────────────────────────────────────
 STUB_CROSS=0
 _run
-t_case "native lane succeeds and packages both wheel projects"
+t_case "native lane succeeds and packages both wheel projects, and the pure-Python core the compiler requires"
 t_assert_eq "0" "${RC}" "build_iree_wheels rc"
-t_assert_eq "2" "$(_wheels)" "wheels copied into APP_WHEELHOUSE_DIR"
+t_assert_eq "3" "$(_wheels)" "wheels copied into APP_WHEELHOUSE_DIR"
+t_assert_ok compgen -G "${APP_WHEELHOUSE_DIR}/iree_base_core-*.whl"
 _cmake_log="$(cat "${TMP}/cmake.log")"
 t_assert_contains "${_cmake_log}" "-DIREE_BUILD_COMPILER=ON" "native configure flag"
 t_assert_contains "${_cmake_log}" "-DIREE_ENABLE_PYTHON_STABLE_ABI=OFF" "native abi3 flag"

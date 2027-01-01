@@ -9,6 +9,7 @@ trap 'rm -rf "${WORK}"' EXIT
 
 _FNS="$(t_fn_src "${RBF}" _runtime_push_attempt)" || exit 1
 _FNS+=$'\n'"$(t_fn_src "${RBF}" _runtime_zstd_convert)" || exit 1
+_FNS+=$'\n'"$(t_fn_src "${RBF}" runtime_pack_tag)" || exit 1
 _FNS+=$'\n'"$(t_fn_src "${RBF}" runtime_push_tag)" || exit 1
 
 # The stub records its argv and prints what $PUSH_OUT holds; $PUSH_RC is its exit code, $CONVERT_RC the conversion's, $TAG_RC the retag's.

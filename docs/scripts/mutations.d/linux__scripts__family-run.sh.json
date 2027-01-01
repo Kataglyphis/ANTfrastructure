@@ -206,5 +206,13 @@
   "replace": "  : || since=",
   "test": "bash linux/scripts/tests/test-family-run.sh",
   "why": "the compiler and sdk layers of the run would go too, and the next arch reads them"
+ },
+ {
+  "id": "lib.family-run-pins-packed",
+  "target": "linux/scripts/family-run.sh",
+  "find": "    runtime_pack_tag \"${image}-${arch}\" || return 1\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-family-run.sh",
+  "why": "a broken push left a packed wrapper that every retry refused as moved"
  }
 ]

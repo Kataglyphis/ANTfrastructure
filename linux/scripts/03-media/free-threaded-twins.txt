@@ -8,6 +8,7 @@ iree-base-runtime|twin|IREE_VERSION=v3.15.0|runtime/bindings/python/CMakeLists.t
 torch|twin:FT_TORCH_TWIN|PYTORCH_VERSION=v2.16.0|torch/csrc/Module.cpp: PyUnstable_Module_SetGIL(module, Py_MOD_GIL_NOT_USED) under Py_GIL_DISABLED; the chain builds torch on riscv64 and for the amd64 rocm and CPU images
 numpy|twin:FT_TORCH_TWIN|PY_NUMPY_VERSION=2.6.0|numpy/_core/src/multiarray/multiarraymodule.c: {Py_mod_gil, Py_MOD_GIL_NOT_USED}; no chain build ships a numpy wheel yet, so this row only classifies one
 iree-base-compiler|twin|IREE_VERSION=v3.15.0|third_party/llvm-project d894eac4, mlir/cmake/modules/AddMLIRPython.cmake: nanobind_add_module(... FREE_THREADED ...)
+iree-base-core|none|IREE_VERSION=v3.15.0|core/python/pyproject.toml: pure Python, so its one py3 wheel installs on X.Yt
 apache-tvm|none|TVM_REF=v0.27.0|pyproject.toml: wheel.py-api = "py3", no CPython extension, so its one py3 wheel installs on X.Yt
 torchvision|none|TORCHVISION_VERSION=v0.29.2|setup.py: bdist_wheel tags py3-none and both extensions build with py_limited_api=True, one wheel for every CPython, free-threaded included
 onnxruntime-genai|gil|ONNXRUNTIME_GENAI_VERSION=v0.20.0|pybind11 2.13.6 and no py::mod_gil_not_used()

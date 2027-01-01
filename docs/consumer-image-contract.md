@@ -1056,6 +1056,7 @@ The rules for the twins:
   | `iree-base-compiler` | twin | MLIR's `nanobind_add_module(... FREE_THREADED ...)` |
   | `torch` | twin while `FT_TORCH_TWIN=1` | `torch/csrc/Module.cpp`: `PyUnstable_Module_SetGIL(module, Py_MOD_GIL_NOT_USED)`; the chain builds torch on riscv64 and for the amd64 rocm image |
   | `numpy` | twin while `FT_TORCH_TWIN=1` | `multiarraymodule.c`: `{Py_mod_gil, Py_MOD_GIL_NOT_USED}`; no chain build ships a numpy wheel, so the row only classifies one |
+  | `iree-base-core` | none needed | pure Python: one `py3` wheel |
   | `apache-tvm` | none needed | `wheel.py-api = "py3"`: its one `py3` wheel installs on `3.15t` |
   | `torchvision` | none needed | `setup.py`: `bdist_wheel` tags `py3-none` and both extensions build with `py_limited_api=True`, one wheel for every CPython |
   | `onnxruntime-genai`, `ai-edge-litert`, `hailort` | GIL only | no free-threading marker |

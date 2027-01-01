@@ -361,6 +361,9 @@ fr_pin_digests() {
   for arch in $(arch_list_to_words "$(cat "${FR_STATE}/${v}.arches")"); do
     now="$(_runtime_local_digest "${image}-${arch}")"
     [ -n "${now}" ] || { warn "[family] no local ${image}-${arch} to upload"; return 1; }
+    # Packing moves the digest, so a retry after a broken push must compare packed with packed.
+    runtime_pack_tag "${image}-${arch}" || return 1
+    now="$(_runtime_local_digest "${image}-${arch}")"
     if [ -s "${pins}" ]; then
       want="$(sed -n "s/^${arch} //p" "${pins}")"
       [ "${now}" = "${want}" ] || { warn "[family] ${image}-${arch} is ${now}, the chain gated ${want:-nothing}"; return 1; }

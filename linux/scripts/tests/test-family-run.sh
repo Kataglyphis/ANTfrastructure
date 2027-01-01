@@ -68,6 +68,7 @@ source "${FAMILY_RUN}"
 source "${STUBS}/await.sh"
 _runtime_local_digest() { printf 'sha256:%s' "${1##*:}"; }
 runtime_image_env_gate() { :; }
+runtime_pack_tag() { :; }
 remove_local_image_if_exists() { printf 'drop %s\n' "$2" >> "${EVENTS}"; }
 runtime_push_tag() {
   local v="${CROSS_VARIANT:-latest}" aw="PUSH_AWAIT_${CROSS_VARIANT:-latest}" rc="PUSH_RC_${CROSS_VARIANT:-latest}"
@@ -343,10 +344,11 @@ up() {
 }
 _rec() { echo "$*" >> "${W}/up/calls"; }
 _runtime_local_digest() {
-  if [ "${1##*-}" = arm64 ]; then echo sha256:b; else echo "${D_AMD64-sha256:a}"; fi
+  if [ "${1##*-}" = arm64 ]; then echo sha256:b; else echo "${D_AMD64-sha256:a${_PACKED:+-packed}}"; fi
 }
 runtime_image_env_gate() { _rec GATE "$1"; return "${GATE_RC:-0}"; }
-runtime_push_tag() { _rec PUSH "$1"; }
+runtime_push_tag() { _rec PUSH "$1"; return "${PUSH_RC:-0}"; }
+runtime_pack_tag() { _PACKED=1; }
 printf '#!/usr/bin/env bash\nprintf "INDEX %%s run=%%s\\n" "$*" "${CROSS_RUN_ID}" >> "%s"\n' "${W}/up/calls" > "${W}/bin/rec-manifest"
 chmod +x "${W}/bin/rec-manifest"
 export FR_MANIFEST="${W}/bin/rec-manifest"
@@ -359,7 +361,7 @@ t_assert_eq "0" "${RC}"
 t_assert_eq "GATE PUSH GATE PUSH INDEX" "$(cut -d' ' -f1 "${W}/up/calls" | tr '\n' ' ' | sed 's/ $//')"
 t_assert_grep "${W}/up/calls" ":latest-arm64$"
 t_assert_grep "${W}/up/calls" "^INDEX --image .*:latest --target-arches amd64,arm64 --manifest-only --push run=${STAMP}-latest$"
-t_assert_eq "amd64 sha256:a arm64 sha256:b" "$(tr '\n' ' ' < "${FR_STATE}/latest.digests" | sed 's/ $//')"
+t_assert_eq "amd64 sha256:a-packed arm64 sha256:b" "$(tr '\n' ' ' < "${FR_STATE}/latest.digests" | sed 's/ $//')"
 
 t_case "a retry ships only what the chain gated: a moved wrapper is refused before any push"
 : > "${W}/up/calls"
@@ -368,6 +370,13 @@ D_AMD64=sha256:moved _upload
 t_assert_eq "3" "${RC}"
 t_assert_fails test -e "${FR_STATE}/green.latest"
 t_assert_eq "" "$(cat "${W}/up/calls")"
+
+t_case "a push that broke off after the packing is retried, not refused as a moved wrapper"
+up
+PUSH_RC=1 _upload
+t_assert_eq "1" "${RC}"
+_PACKED=1 _upload
+t_assert_eq "0" "${RC}"
 
 t_case "a missing wrapper or a refused image-env gate pushes nothing"
 up

@@ -132,8 +132,8 @@ declares free-threading (owner request). The twins are built with the interprete
   was read at, and that evidence; `PythonWheel.FreeThreadedTwin.Tests.ps1` fails when a pin moves,
   so a bump re-reads the evidence.
   - **twin**: `onnxruntime`, `av`, `apache-tvm-ffi`, `iree-base-runtime` and `iree-base-compiler`.
-  - **none**: `apache-tvm` (a `py3` wheel with no extension, which an X.Yt venv installs as it is)
-    and `torchvision`.
+  - **none**: `apache-tvm` and `iree-base-core` (`py3` wheels with no extension, which an X.Yt venv installs as
+    they are) and `torchvision`.
   - **gil**: `onnxruntime-genai`, `ai-edge-litert`, `hailort`, `libcamera` and `opencv`, whose
     modules re-enable the GIL.
   - **Where the file is.** The three twin RUNs of `Dockerfile.media-builder` mount it at

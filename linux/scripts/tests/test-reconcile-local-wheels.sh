@@ -110,6 +110,11 @@ t_case "IREE elsewhere takes the wheel and skips resolution"
 _out="$(_uv_calls_env x86_64 "" "iree_base_runtime-3.11.0-cp312-abi3-linux_x86_64.whl")"
 t_assert_contains "${_out}" "uv pip install --no-deps ml_dtypes" "--no-deps is the non-riscv64 path"
 
+t_case "iree-base-core installs with IREE, and off riscv64 its two requirements come along"
+_out="$(_uv_calls_env x86_64 "" "iree_base_core-3.15.0-py3-none-any.whl")"
+t_assert_contains "${_out}" "iree_base_core"
+t_assert_contains "${_out}" "dacite>=1.9.2"
+
 t_case "install ORDER is other -> tvm -> iree, which the venv gate depends on"
 _out="$(_uv_calls_env x86_64 "" "numpy-2.5.2-cp314-cp314-linux_x86_64.whl" \
         "tvm-0.26.0-cp314-cp314-linux_x86_64.whl" \

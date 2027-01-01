@@ -62,13 +62,18 @@ _runtime_zstd_convert() {
   return 0
 }
 
+# <tag>: the published layers leave as zstd, as the cross stages push theirs (owner decision 2026-11-21, CON99); idempotent.
+runtime_pack_tag() {
+  local tag="$1"
+  [ "${CROSS_LAYER_COMPRESSION:-zstd}" != zstd ] || _runtime_zstd_convert "${tag}"
+}
+
 # Transient push failures retry (PUSH_MAX_ATTEMPTS, PUSH_RETRY_BASE_SECS), permanent ones do not. docs/cross-build-verification.md
 runtime_push_tag() {
   local tag="$1"
   local max_attempts="${PUSH_MAX_ATTEMPTS:-4}" base_secs="${PUSH_RETRY_BASE_SECS:-15}"
   local attempt=1 rc=0 log_file="" local_digest remote_digest delay
-  # The published layers leave as zstd, as the cross stages push theirs (owner decision 2026-11-21, CON99); idempotent.
-  [ "${CROSS_LAYER_COMPRESSION:-zstd}" != zstd ] || _runtime_zstd_convert "${tag}" || return 1
+  runtime_pack_tag "${tag}" || return 1
   # A restart re-pushes what the registry already holds: same manifest digest, nothing to upload (CON158).
   local_digest="$(_runtime_local_digest "${tag}")"
   remote_digest="$(_runtime_registry_digest "${tag}")"
