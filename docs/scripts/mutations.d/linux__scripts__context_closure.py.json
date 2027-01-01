@@ -86,5 +86,13 @@
   "replace": "            if False:\n",
   "test": "bash linux/scripts/tests/test-context-closure.sh",
   "why": "a mount with no file left in it fails the solve at its first instruction"
+ },
+ {
+  "id": "context-closure.every-arg-value",
+  "target": "linux/scripts/context_closure.py",
+  "find": "*found.groups()[:-1], ",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-context-closure.sh",
+  "why": "the folders of all libraries shared one name, so only the last one's patches entered the Android context"
  }
 ]

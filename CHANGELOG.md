@@ -23,6 +23,12 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+## 2027-01-01 — The Android stage gets the patches of every library again
+
+- `Dockerfile.android` copies `build/${ANDROID_LIB}/android`. `context_closure.py` put the folders of all libraries under one
+  name and followed the scripts of the last one only, so three patches of LiteRT and ONNX Runtime were missing from the
+  context. The image rebuild stopped there with `patch file not found`. Each value now keeps its own folder.
+
 ## 2026-12-31 — The dartdoc guide parser moves to markdown-it-py 4.4.0
 
 - `quality/dartdoc` pins 4.4.0. The published image carries 4.2.0, so a guide-rendering docs site needs the image that the next

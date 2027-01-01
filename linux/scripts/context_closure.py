@@ -84,9 +84,10 @@ class Tree:
         source = source.rstrip("/")
         if source in self.files:
             return {target + source.rsplit("/", 1)[-1] if target.endswith("/") else target: source}
-        shape = re.compile("[^/]+".join(re.escape(part) for part in VAR.split(source)) + "(?:/(.+))?")
+        # The value stays in the path, or the files of every value but the last would vanish behind one name.
+        shape = re.compile("([^/]+)".join(re.escape(part) for part in VAR.split(source)) + "(?:/(.+))?")
         matches = ((shape.fullmatch(rel), rel) for rel in self.files)
-        return {f"{target.rstrip('/')}/{found[1] or rel.rsplit('/', 1)[-1]}": rel for found, rel in matches if found}
+        return {"/".join([target.rstrip("/"), *found.groups()[:-1], found.groups()[-1] or rel.rsplit("/", 1)[-1]]): rel for found, rel in matches if found}
 
     def reach(self, body: str, seen: Seen) -> set[str]:
         """Container paths a RUN reaches: named in its body, or by a file it reaches."""
