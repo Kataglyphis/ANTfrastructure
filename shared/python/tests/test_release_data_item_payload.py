@@ -60,7 +60,7 @@ class PayloadTest(FixtureTest):
     """Exact file sets and flat-file safety are checked before release notes."""
 
     def test_every_required_file_is_enforced(self) -> None:
-        for kind, variant in (("model", "detector"), ("model", "genai"), ("asset", "asset")):
+        for kind, variant in (("model", "detector"), ("model", "genai"), ("model", "embedding"), ("asset", "asset")):
             with tempfile.TemporaryDirectory() as temporary:
                 original = Fixture(Path(temporary) / "checkout", kind, variant)
                 required = subject.expected_names(original.item()) + ["SHA256SUMS"]
