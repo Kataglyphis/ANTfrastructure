@@ -23,6 +23,12 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+## 2027-01-01 — The Windows image builds IREE's core package itself
+
+- `Build-IreeFromSource.ps1` builds `iree-base-core` before the compiler that requires it since 3.15. Before, pip took a
+  PyPI build of it, and the app environment, which installs without dependencies, had none. The Linux half is #1273.
+- `dacite` and `pluggy`, which it requires, have pins, and `Build-TorchApp.ps1` copies them into the app environment.
+
 ## 2027-01-01 — A model for search by meaning can be released
 
 - `release_data_item.py` knows the kind `text-embedding`: the archive, the licence files, the metadata and the contract, without
