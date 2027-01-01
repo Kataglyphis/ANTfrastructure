@@ -342,5 +342,13 @@
   "replace": "",
   "test": "bash linux/scripts/tests/test-stage-uploads.sh -k disk",
   "why": "a layout beside a nearly full disk ends the chain with ENOSPC"
+ },
+ {
+  "id": "cross-chain.stage-keeps-its-digest",
+  "target": "linux/scripts/01-core/cross-stage-build.sh",
+  "find": "    _cross_stage_keep_digest \"${label}\" \"${tag}\"\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-keep-stage-digest.sh",
+  "why": "a stage from the cache got a new digest, and every child stage built again"
  }
 ]
