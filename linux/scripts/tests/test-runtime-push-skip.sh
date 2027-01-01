@@ -3,8 +3,10 @@
 set -u
 TESTS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "${TESTS_DIR}/test-harness.sh"
-FN="$(t_fn_src "${TESTS_DIR}/../01-core/runtime-push.sh" runtime_push_tag)" || exit 1
-eval "${FN}"
+for _fn in runtime_pack_tag runtime_push_tag; do
+  FN="$(t_fn_src "${TESTS_DIR}/../01-core/runtime-push.sh" "${_fn}")" || exit 1
+  eval "${FN}"
+done
 
 # Stand-ins: the digests come from STUB_LOCAL / STUB_REMOTE, CON99's zstd conversion succeeds, every upload is counted.
 run() { return 0; }; _runtime_zstd_convert() { return 0; }
