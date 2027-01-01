@@ -78,5 +78,13 @@
   "replace": "-o \"${text}\" 2>/dev/null \\\n    && grep",
   "test": "bash linux/scripts/tests/test-smoke-web-engines.sh",
   "why": "a module that cannot be read must not count as free of relaxed SIMD"
+ },
+ {
+  "id": "image-acceptance.web-engine-relaxed-behind-a-link",
+  "target": "linux/scripts/06-packaging/smoke-web-engines.sh",
+  "find": "&& find -H onnxruntime-web",
+  "replace": "&& find onnxruntime-web",
+  "test": "bash linux/scripts/tests/test-smoke-web-engines.sh",
+  "why": "litert-web/wasm is a link, and find enters no link it was given, so LiteRT's modules would go unread"
  }
 ]

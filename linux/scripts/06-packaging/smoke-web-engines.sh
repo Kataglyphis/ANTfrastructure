@@ -50,7 +50,8 @@ web_smoke_uses_relaxed() {
 web_smoke_relaxed() {
   local found
   export -f web_smoke_uses_relaxed
-  found="$(cd "${WEB_SMOKE_LIB}" && find onnxruntime-web opencv-web litert-web/wasm iree-web executorch-web llama-web -name '*.wasm' -print0 \
+  # -H, because litert-web/wasm is a link in the image.
+  found="$(cd "${WEB_SMOKE_LIB}" && find -H onnxruntime-web opencv-web litert-web/wasm iree-web executorch-web llama-web -name '*.wasm' -print0 \
     | xargs -0 -P 4 -n 1 bash -c 'web_smoke_uses_relaxed "$1"' _ | LC_ALL=C sort | xargs)"
   [ "${found}" = "${WEB_SMOKE_RELAXED}" ] && { echo "[web-engines] relaxed SIMD: only where an engine has another build for older browsers"; return 0; }
   echo "[web-engines] relaxed SIMD is in: ${found}; it may only be in: ${WEB_SMOKE_RELAXED}" >&2

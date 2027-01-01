@@ -39,6 +39,7 @@ _RELAXED=(executorch-web/{simd,threads}-relaxed/executorch-web.wasm litert-web/w
 # <file> <text>: a module of the image.
 _module() { mkdir -p "${w}/lib/$(dirname "$1")"; printf '(module %s)\n' "$2" > "${w}/lib/$1"; }
 for file in onnxruntime-web/ort.wasm opencv-web/simd/opencv_js.wasm iree-web/simd/iree-web.wasm executorch-web/simd/executorch-web.wasm; do _module "${file}" "(f32x4.add) relaxed_order"; done
+mkdir -p "${w}/lib/litert-web/core/wasm" && ln -s core/wasm "${w}/lib/litert-web/wasm"  # as the image has it
 for file in "${_RELAXED[@]}"; do _module "${file}" "(f32x4.relaxed_madd)"; done
 _module llama-web/wllama.wasm "(i32x4.dot_i8x16_i7x16_add_s)"
 
