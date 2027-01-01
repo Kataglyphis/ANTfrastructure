@@ -23,22 +23,11 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
-## 2027-01-01 — The image has PyAV and iree-base-core again
+## 2027-01-01 — The Windows image builds IREE's core package itself
 
-- PyAV builds from its PyPI sdist with a pinned checksum, as on Windows: since 19.1 the Git tag lacks the generated
-  Cython sources. Its library is no longer empty: lld dropped the code that GCC had left in link-time form. A PyAV that does not build now stops the media stage; before, only the final gate saw it, hours later
-  ([docs](docs/pyav.md)).
-- The amd64 image ships `iree-base-core`, the pure-Python package IREE's compiler requires since 3.15.
-
-## 2027-01-01 — A stopped image run goes on, and it clears between its builds
-
-- `family-run.sh --resume DIR` skips what the stopped run uploaded, and uploads a green build without building it again
-  ([docs](docs/family-run.md#going-on-after-a-stop)). Before, every new start began at the first arch of a variant.
-- A `--split-arches` run drops the finished arch's own layers before the next arch starts
-  ([docs](docs/family-run.md#a-disk-too-small-for-all-arches)). The rebuild lost 11 hours to a full disk.
-- The runtime lane packs each image once, as zstd. Before, nerdctl's default packed it with gzip on one core, 27 minutes
-  for amd64's two exports, and the push packed it again
-  ([docs](docs/cross-build-verification.md#runtime-image-push-retries)).
+- `Build-IreeFromSource.ps1` builds `iree-base-core` before the compiler that requires it since 3.15. Before, pip took a
+  PyPI build of it, and the app environment, which installs without dependencies, had none. The Linux half is #1273.
+- `dacite` and `pluggy`, which it requires, have pins, and `Build-TorchApp.ps1` copies them into the app environment.
 
 ## 2027-01-01 — A model for search by meaning can be released
 
