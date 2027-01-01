@@ -129,6 +129,12 @@ t_assert_contains "$(_store native ft_store_check_set native 2>&1)" "av ships a 
 _stores "${_GIL}" "${_FT} onnxruntime_genai-0.17.0-cp314-cp314t-linux_x86_64.whl"
 t_assert_contains "$(_store native ft_store_check_set native 2>&1)" "holds onnxruntime_genai, which is no twin of a GIL wheel this native build ships"
 
+t_case "the store: a pure-Python wheel needs no row, for it holds no extension"
+_stores "${_GIL} iree_base_core-3.15.0-py3-none-any.whl" "${_FT}"
+t_assert_ok _store native ft_store_check_set native
+_stores "${_GIL} mixed-1-py3-none-any.whl mixed-1-cp314-cp314-linux_x86_64.whl" "${_FT}"
+t_assert_contains "$(_store native ft_store_check_set native 2>&1)" "ships mixed, which ft_wheel_table does not classify"
+
 t_case "the store: native or cross, a GIL wheel the table never classified is refused"
 for _m in native cross; do
   _stores "${_GIL} pillow-12.0.0-cp314-cp314-linux_x86_64.whl" "${_FT}"

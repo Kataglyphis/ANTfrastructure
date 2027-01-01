@@ -170,8 +170,8 @@
  {
   "id": "wheels.chain-iree-exempt-riscv64-only",
   "target": "linux/scripts/03-media/runtime/assemble-torch-app.sh",
-  "find": "      iree|iree-compiler|iree-runtime) [ \"$(uname -m)\" = \"riscv64\" ] && continue ;;",
-  "replace": "      iree|iree-compiler|iree-runtime) continue ;;",
+  "find": "      iree|iree-compiler|iree-runtime|iree-core) [ \"$(uname -m)\" = \"riscv64\" ] && continue ;;",
+  "replace": "      iree|iree-compiler|iree-runtime|iree-core) continue ;;",
   "test": "bash linux/scripts/tests/test-chain-wheels-installed.sh",
   "why": "IREE's install is fatal off riscv64, so the lock's PyPI IREE there must fail the gate"
  },
@@ -286,5 +286,13 @@
   "replace": "",
   "test": "bash linux/scripts/tests/test-app-venv-frontend.sh",
   "why": "the rocm image shipped 15 CUDA packages and triton, over 2 GB no AMD card can use"
+ },
+ {
+  "id": "lib.iree-core-requirements",
+  "target": "linux/scripts/03-media/runtime/assemble-torch-app.sh",
+  "find": " \"dacite>=1.9.2\" \"pluggy>=1.5.0\"",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-reconcile-local-wheels.sh",
+  "why": "--no-deps leaves iree-base-core without the two packages it needs"
  }
 ]

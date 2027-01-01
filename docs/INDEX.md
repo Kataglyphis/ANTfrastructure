@@ -101,6 +101,7 @@ the split. Where a rule, a mechanism, a change or a decision goes inside one rep
 | riscv64 uv cache seed: the free-threaded Meson loader path | [`riscv64-uv-cache-seed.md`](riscv64-uv-cache-seed.md) |
 | onnxruntime-genai on riscv64 | [`gen1-riscv64-genai.md`](gen1-riscv64-genai.md) |
 | IREE's two-stage cross build | [`iree-two-stage-build.md`](iree-two-stage-build.md) |
+| PyAV's wheel | [`pyav.md`](pyav.md) |
 | QNN and QAIRT on Linux arm64 | [`qnn-linux.md`](qnn-linux.md) |
 | The NPU of a Snapdragon PC: packaging, options, speed | [`qnn-windows.md`](qnn-windows.md) |
 | GStreamer tensor inference | [`gstreamer-tensor-inference.md`](gstreamer-tensor-inference.md) |
@@ -112,7 +113,7 @@ the split. Where a rule, a mechanism, a change or a decision goes inside one rep
 | Rootless container runs | [`rootless-container-runs.md`](rootless-container-runs.md) |
 | Freeing disk space on any host: one command, the daily run, its permission | [`automatic-reclaim.md`](automatic-reclaim.md) |
 | Linux containers on a Windows host: wslc, WSL2, mounts, what wslc cannot run | [`linux-containers-on-windows.md`](linux-containers-on-windows.md) |
-| Getting disk space back from WSL: `disk-hogs.sh`, freeing it in the guest, a one-off compaction with `Compact-WslDisk.ps1` | [`linux-containers-on-windows.md`](linux-containers-on-windows.md#getting-disk-space-back-from-wsl) |
+| Getting disk space back from WSL: `disk-hogs.sh`, `Compact-WslDisk.ps1` | [`linux-containers-on-windows.md`](linux-containers-on-windows.md#getting-disk-space-back-from-wsl) |
 | WSL writes fail while C: has room, or WSL stops with `ERROR_FILE_CORRUPT`: `Repair-WslDisk.ps1` | [`wsl-disk-repair.md`](wsl-disk-repair.md) |
 | No `wsl` call returns: `Restart-WslService.ps1` | [`wsl-disk-repair.md`](wsl-disk-repair.md#no-wsl-call-returns) |
 | Container images of a WSL distro on their own vhdx: `New-WslImageDisk.ps1`, `image-disk.sh` | [`wsl-image-disk.md`](wsl-image-disk.md) |

@@ -1,0 +1,34 @@
+[
+ {
+  "id": "lib.pyav-failure-stops",
+  "target": "linux/scripts/03-media/build/pyav/build-pyav.sh",
+  "find": "    err \"PyAV wheel not built: $*\"",
+  "replace": "    warn \"PyAV wheel not built: $*\"; exit 0",
+  "test": "bash linux/scripts/tests/test-pyav-sdist.sh",
+  "why": "the stage passed without PyAV, and the final gate refused the image 12 hours later"
+ },
+ {
+  "id": "lib.pyav-sdist-checksum",
+  "target": "linux/scripts/03-media/build/pyav/build-pyav.sh",
+  "find": "    [ -n \"${sha}\" ] || pyav_fail",
+  "replace": "    true || pyav_fail",
+  "test": "bash linux/scripts/tests/test-pyav-sdist.sh",
+  "why": "a moved version would be fetched without a checksum to check"
+ },
+ {
+  "id": "lib.pyav-module-loads",
+  "target": "linux/scripts/03-media/build/pyav/build-pyav.sh",
+  "find": "|| { rm -rf \"${dir}\"; return 1; }",
+  "replace": "|| true",
+  "test": "bash linux/scripts/tests/test-pyav-sdist.sh",
+  "why": "lld linked GCC's LTO objects into an empty module, and the wheel looked complete"
+ },
+ {
+  "id": "lib.pyav-fat-lto",
+  "target": "linux/scripts/03-media/build/pyav/build-pyav.sh",
+  "find": "-O2 -ffat-lto-objects",
+  "replace": "-O2",
+  "test": "bash linux/scripts/tests/test-pyav-sdist.sh",
+  "why": "without machine code in the objects, lld links an empty module"
+ }
+]

@@ -120,6 +120,7 @@ wheel_family() {
     ai_edge_litert-*.whl|ai-edge-litert-*.whl) printf 'litert' ;;
     iree_base_compiler-*.whl) printf 'iree-compiler' ;;
     iree_base_runtime-*.whl)  printf 'iree-runtime' ;;
+    iree_base_core-*.whl)     printf 'iree-core' ;;
     iree-*.whl)               printf 'iree' ;;
     opencv_python-*.whl|opencv_python_headless-*.whl|opencv_contrib_python-*.whl|opencv_contrib_python_headless-*.whl)
                               printf 'opencv' ;;
@@ -151,6 +152,7 @@ collect_locked_local_skip_packages() {
       litert)        append_unique_arg out_packages_ref ai-edge-litert ;;
       iree-compiler) append_unique_arg out_packages_ref iree-base-compiler ;;
       iree-runtime)  append_unique_arg out_packages_ref iree-base-runtime ;;
+      iree-core)     append_unique_arg out_packages_ref iree-base-core ;;
       opencv)        append_unique_arg out_packages_ref opencv-python ;;
       # Both own site-packages/onnxruntime/, so a mix leaves a version-skewed capi.
       onnx)          append_unique_arg out_packages_ref onnxruntime ;;
@@ -387,9 +389,9 @@ if [ "${#_iw[@]}" -gt 0 ]; then
     uv pip install ml_dtypes || \
       echo "WARNING: ml_dtypes source-build failed on riscv64 (iree.runtime bf16 dtypes unavailable; native iree-compile unaffected)"
   else
-    # Required here; --no-deps keeps numpy on the lock, and ml_dtypes is not in it.
+    # Required here; --no-deps keeps numpy on the lock, which holds neither ml_dtypes nor iree-base-core's two requirements.
     uv pip install --no-deps --force-reinstall "${_iw[@]}"
-    uv pip install --no-deps ml_dtypes
+    uv pip install --no-deps ml_dtypes "dacite>=1.9.2" "pluggy>=1.5.0"
   fi
 fi
 }
@@ -414,7 +416,7 @@ _partition_wheels_by_install_group() {
   local w
   for w in "$@"; do
     case "$(wheel_family "$(basename "${w}")")" in
-      iree|iree-compiler|iree-runtime) _pi+=("${w}") ;;
+      iree|iree-compiler|iree-runtime|iree-core) _pi+=("${w}") ;;
       tvm)                             _pt+=("${w}") ;;
       *)                               _po+=("${w}") ;;
     esac
@@ -465,7 +467,7 @@ assert_chain_wheels_installed() {
     case "$(wheel_family "${_b}")" in
       tvm) continue ;;
       opencv) staged_opencv_python_available && continue ;;
-      iree|iree-compiler|iree-runtime) [ "$(uname -m)" = "riscv64" ] && continue ;;
+      iree|iree-compiler|iree-runtime|iree-core) [ "$(uname -m)" = "riscv64" ] && continue ;;
     esac
     _check+=("${_b}")
   done

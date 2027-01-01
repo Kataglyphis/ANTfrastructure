@@ -470,5 +470,13 @@
   "replace": "",
   "test": "bash linux/scripts/tests/test-runtime-heartbeat.sh",
   "why": "a heartbeat that sleeps 15 minutes keeps the lock of a dead lane as long"
+ },
+ {
+  "id": "lib.runtime-image-packs-once",
+  "target": "linux/scripts/01-core/runtime-build-fns.sh",
+  "find": "_ario_out+=(--output \"type=docker,compression=zstd,oci-mediatypes=true\")",
+  "replace": ":",
+  "test": "bash linux/scripts/tests/test-ancestry.sh",
+  "why": "each image was packed with gzip on one core for 12 minutes and packed again before its push"
  }
 ]

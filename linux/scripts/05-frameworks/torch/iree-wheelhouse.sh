@@ -360,12 +360,21 @@ _iree_package_wheels() {
         fi
         retag_directory_wheels "${dist_dir}" "${_pkg}" "${wheel_platform}" "${BUILD_PYTHON}"
     done
+    local -a expected=("${iree_wheel_projects[@]}")
+    case " ${expected[*]} " in *" compiler "*)
+        # Pure Python, in the source tree; only the compiler wheel requires it.
+        if ! "${BUILD_PYTHON}" -m pip wheel "${src_dir}/core/python" -w "${dist_dir}" --no-deps --no-build-isolation > "${target_build}.core-wheel.log" 2>&1; then
+            _iree_failure_log "IREE core wheel packaging failed" "IREE core" wheel "${target_build}.core-wheel.log" 60
+            return 1
+        fi
+        expected+=(core) ;;
+    esac
 
     shopt -s nullglob
-    local -a wheels=("${dist_dir}"/iree_base_compiler-*.whl "${dist_dir}"/iree_base_runtime-*.whl "${dist_dir}"/iree-*.whl)
+    local -a wheels=("${dist_dir}"/iree_base_{compiler,runtime,core}-*.whl "${dist_dir}"/iree-*.whl)
     shopt -u nullglob
-    if [ "${#wheels[@]}" -lt "${#iree_wheel_projects[@]}" ]; then
-        warn "IREE build produced ${#wheels[@]} wheel(s), expected ${#iree_wheel_projects[@]} (${iree_wheel_projects[*]})"; return 1
+    if [ "${#wheels[@]}" -lt "${#expected[@]}" ]; then
+        warn "IREE build produced ${#wheels[@]} wheel(s), expected ${#expected[@]} (${expected[*]})"; return 1
     fi
     cp -a "${wheels[@]}" "${APP_WHEELHOUSE_DIR}/"
     log "Built IREE wheels: $(cd "${dist_dir}" && echo iree_base_*-*.whl)"

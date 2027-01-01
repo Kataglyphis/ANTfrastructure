@@ -246,5 +246,13 @@
   "replace": "git submodule update --init --recursive --depth 1 )",
   "test": "bash linux/scripts/tests/test-iree-wheelhouse-stages.sh",
   "why": "torch-mlir nests a second LLVM, and its download took most of four minutes in every build"
+ },
+ {
+  "id": "lib.iree-core-wheel",
+  "target": "linux/scripts/05-frameworks/torch/iree-wheelhouse.sh",
+  "find": "        expected+=(core) ;;",
+  "replace": "        rm -f \"${dist_dir}\"/iree_base_core-*.whl ;;",
+  "test": "bash linux/scripts/tests/test-iree-wheelhouse-stages.sh",
+  "why": "the compiler wheel requires iree-base-core, and the image shipped without it"
  }
 ]

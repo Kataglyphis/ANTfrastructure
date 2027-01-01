@@ -245,18 +245,18 @@ t_assert_eq "type=image,name=repo:runtime-arm64" \
 t_case "append_runtime_image_output stamps -t plus provenance labels (not pushed)"
 _out=()
 append_runtime_image_output _out "repo:runtime-arm64" 0 "repo@sha256:android" android
-t_assert_eq "-t repo:runtime-arm64 --label org.kataglyphis.run-id=run-XYZ --label org.kataglyphis.parent-digest=repo@sha256:android --label org.kataglyphis.parent-stage=android" \
+t_assert_eq "-t repo:runtime-arm64 --output type=docker,compression=zstd,oci-mediatypes=true --label org.kataglyphis.run-id=run-XYZ --label org.kataglyphis.parent-digest=repo@sha256:android --label org.kataglyphis.parent-stage=android" \
             "${_out[*]}"
 
 t_case "append_runtime_image_output stamps the same labels on the push path (RTCACHE3: still -t)"
 _out=()
 append_runtime_image_output _out "repo:runtime-arm64" 1 "repo@sha256:android" android
-t_assert_eq "-t repo:runtime-arm64 --label org.kataglyphis.run-id=run-XYZ --label org.kataglyphis.parent-digest=repo@sha256:android --label org.kataglyphis.parent-stage=android" \
+t_assert_eq "-t repo:runtime-arm64 --output type=docker,compression=zstd,oci-mediatypes=true --label org.kataglyphis.run-id=run-XYZ --label org.kataglyphis.parent-digest=repo@sha256:android --label org.kataglyphis.parent-stage=android" \
             "${_out[*]}"
 
-t_case "append_runtime_image_output emits -t alone when nothing is recordable"
+t_case "append_runtime_image_output emits no label when nothing is recordable, and leaves the packing to nerdctl for gzip"
 _out=()
-( CROSS_RUN_ID="" ; append_runtime_image_output _out "repo:runtime-arm64" 1 "" "" ; printf '%s' "${_out[*]}" ) \
+( CROSS_RUN_ID="" ; export CROSS_LAYER_COMPRESSION=gzip ; append_runtime_image_output _out "repo:runtime-arm64" 1 "" "" ; printf '%s' "${_out[*]}" ) \
   > /tmp/_ario_none.$$ 2>/dev/null
 t_assert_eq "-t repo:runtime-arm64" "$(cat /tmp/_ario_none.$$)"
 rm -f /tmp/_ario_none.$$
