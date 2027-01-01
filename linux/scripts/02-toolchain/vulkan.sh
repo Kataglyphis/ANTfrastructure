@@ -259,9 +259,42 @@ _vulkan_pkgconfig_restore() {
   [ -n "$3" ] && export PKG_CONFIG_ALLOW_CROSS="$3" || unset PKG_CONFIG_ALLOW_CROSS
 }
 
+# What ./vulkansdk does to its checkouts right before its own cmake, which --skip-building leaves out.
+_vulkan_prepare_sdk_sources() {
+  local src="$1"
+  (cd "${src}/shaderc" && ${SUDO:-} python3 update_shaderc_sources.py) || return 1
+  # shellcheck disable=SC2016  # CMake's own ${...}
+  ${SUDO:-} sed -i 's#\$<NOT:${SKIP_GLSLANG_INSTALL}>#OFF#g' "${src}/shaderc/src/third_party/CMakeLists.txt" || return 1
+  ${SUDO:-} sed -i 's#\$<INSTALL_INTERFACE:include>#$<INSTALL_INTERFACE:include/volk>#g' "${src}/volk/CMakeLists.txt"
+}
+
+# <src> <tool that must exist> <target...> -- <cmake args...>: code generators that run on the build host, and nothing else.
+_vulkan_build_host_generator() {
+  local src="$1" tool="$2"
+  local -a targets=()
+  shift 2
+  while [ "$1" != "--" ]; do targets+=("$1"); shift; done
+  shift
+  log "Building the host generators ${targets[*]} of ${src##*/}"
+  ${SUDO:-} cmake -S "${src}" -B "${src}/build" -GNinja -DCMAKE_BUILD_TYPE=Release "$@" || return 1
+  ${SUDO:-} cmake --build "${src}/build" -j "${JOBS}" --target "${targets[@]}" || return 1
+  [ -x "${src}/build/${tool}" ] || { warn "${src##*/}: no ${tool} after the build"; return 1; }
+}
+
+# See docs/vulkan-foreign-arch-sdk.md § The host SDK comes from the tarball
+_vulkan_build_host_generators() {
+  local src="$1"
+  _vulkan_build_host_generator "${src}/slang" generators/Release/bin/slang-bootstrap all-generators -- \
+    -DSLANG_SLANG_LLVM_FLAVOR=DISABLE -DSLANG_ENABLE_TESTS=OFF -DSLANG_ENABLE_EXAMPLES=OFF || return 1
+  # HLSL_COPY_GENERATED_SOURCES: else the build compares its generated headers with the checkout and stops.
+  _vulkan_build_host_generator "${src}/DirectXShaderCompiler" bin/clang-tblgen llvm-tblgen clang-tblgen -- \
+    -C"${src}/DirectXShaderCompiler/cmake/caches/PredefinedParams.cmake" \
+    -DHLSL_COPY_GENERATED_SOURCES=ON -DLLVM_BUILD_TOOLS=OFF -DCLANG_INCLUDE_TESTS=OFF -DLLVM_INCLUDE_TESTS=OFF -DHLSL_INCLUDE_TESTS=OFF
+}
+
 # --skip-deps: install_vulkan_prereqs installs what ./vulkansdk's install_deps names.
 _vulkan_run_vulkansdk() {
-  # ./vulkansdk builds host tools, so it must not see the cross compilers.
+  # The generators run on the host, so they must not see the cross compilers.
   local _saved_cc="${CC:-}" _saved_cxx="${CXX:-}"
   local _saved_cmake_cc="${CMAKE_C_COMPILER:-}" _saved_cmake_cxx="${CMAKE_CXX_COMPILER:-}"
   unset CMAKE_C_COMPILER CMAKE_CXX_COMPILER
@@ -276,10 +309,12 @@ _vulkan_run_vulkansdk() {
   # --preserve-env only with sudo: with SUDO empty the shell runs the flag as the command (exit 127).
   if [ -n "${SUDO:-}" ]; then
     ${SUDO} --preserve-env=PATH,CC,CXX,CMAKE_C_COMPILER_LAUNCHER,CMAKE_CXX_COMPILER_LAUNCHER,SCCACHE_SERVER_UDS,SCCACHE_DIR,LD_LIBRARY_PATH,LIBRARY_PATH,PKG_CONFIG_PATH,PKG_CONFIG_LIBDIR,PKG_CONFIG_ALLOW_CROSS,PKG_CONFIG_SYSROOT_DIR,CMAKE_PREFIX_PATH,CMAKE_INCLUDE_PATH,CPATH,C_INCLUDE_PATH,CPLUS_INCLUDE_PATH \
-      ./vulkansdk --skip-deps -j "$JOBS" "$@"
+      ./vulkansdk --skip-deps --skip-building -j "$JOBS" "$@"
   else
-    ./vulkansdk --skip-deps -j "$JOBS" "$@"
+    ./vulkansdk --skip-deps --skip-building -j "$JOBS" "$@"
   fi
+  _vulkan_prepare_sdk_sources "${PWD}/source" || return 1
+  _vulkan_build_host_generators "${PWD}/source" || return 1
   _vulkan_pkgconfig_restore "${_saved_pc_libdir}" "${_saved_pc_sysroot}" "${_saved_pc_cross}"
   export CC="${_saved_cc}" CXX="${_saved_cxx}"
   [ -n "${_saved_cmake_cc}" ] && export CMAKE_C_COMPILER="${_saved_cmake_cc}" || unset CMAKE_C_COMPILER
@@ -333,7 +368,7 @@ _build_vulkan_sdk_cross() {
     cd "${target_dir}"
     ${SUDO:-} chmod +x vulkansdk
 
-    log "Building vulkansdk for cross-build..."
+    log "Fetching the SDK sources for the cross-build..."
 
     _vulkan_setup_gcc_runtime
     _vulkan_setup_sdk_includes "${arch_suffix}" "${target_triplet}" "${target_dir}"
@@ -344,7 +379,7 @@ _build_vulkan_sdk_cross() {
     _vulkan_export_compiler_cache || return $?
     _vulkan_run_vulkansdk "${sdk_components[@]}"
 
-    # ./vulkansdk built host tools only. See docs/vulkan-foreign-arch-sdk.md
+    # ./vulkansdk only fetched the sources. See docs/vulkan-foreign-arch-sdk.md
     _vulkan_fetch_source_only "${target_dir}" "${version:-${VULKAN_VERSION:-}}"
     _build_vulkan_targets "${arch_suffix}" "${target_dir}" "${target_triplet}"
     _vulkan_prune_sdk_sources "${target_dir}"
