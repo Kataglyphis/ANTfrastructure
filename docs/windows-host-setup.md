@@ -552,7 +552,7 @@ wsl -d Ubuntu-26.04 -u root -- bash /mnt/c/<checkout>/linux/scripts/01-core/base
 
 Verify: `setup` ends with `Locked Python quality environment is ready.`
 
-There, [make a signing key](proof-receipts.md#owner-setup), or GitHub repeats passed checks.
+Now [make a signing key](proof-receipts.md#owner-setup). Without it, GitHub repeats passed checks.
 
 ### B8. Linux containers: WSL containers (`wslc`)
 
