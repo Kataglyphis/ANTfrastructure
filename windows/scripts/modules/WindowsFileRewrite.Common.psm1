@@ -1,7 +1,7 @@
 #requires -Version 7.0
 # Copyright (c) 2026 Kataglyphis
 # SPDX-License-Identifier: MIT
-# Rewrites the most scattered regions of a large sparse file in place: see docs/wsl-disk-repair.md
+# Rewrites the most scattered regions of a large sparse file in place, or moves it into a new file: see docs/wsl-disk-repair.md
 
 Set-StrictMode -Version Latest
 Import-Module (Join-Path $PSScriptRoot 'WindowsFreeRoom.Common.psm1')
@@ -26,6 +26,14 @@ public static class KataFileRegion {
     // Unbuffered: a cached write to a sparse file makes NTFS reserve room for every hole in it.
     public static SafeFileHandle Open(string path, FileMode mode) {
         return File.OpenHandle(path, mode, FileAccess.ReadWrite, FileShare.Read, FileOptions.WriteThrough | (FileOptions)0x20000000);
+    }
+
+    public static void CreateSparse(string path, long size) {
+        using (var file = Open(path, FileMode.OpenOrCreate)) {
+            int bytes;
+            if (!DeviceIoControl(file, 0x900C4, null, 0, null, 0, out bytes, IntPtr.Zero)) throw new IOException("Cannot make the new file sparse: Windows error " + Marshal.GetLastWin32Error());
+            RandomAccess.SetLength(file, size);
+        }
     }
 
     // Offset and length of every range with data, in turn.
@@ -148,13 +156,19 @@ function Test-RegionDigest {
 
 function Write-RegionNote {
     # The note counts only once it is whole on the drive, so it gets its name last.
-    param([string]$Path, [hashtable]$Note)
-    $stream = [IO.FileStream]::new("$Path.region.new", 'Create', 'Write', 'None', 4096, [IO.FileOptions]::WriteThrough)
+    param([string]$File, [hashtable]$Note)
+    $stream = [IO.FileStream]::new("$File.new", 'Create', 'Write', 'None', 4096, [IO.FileOptions]::WriteThrough)
     try {
         $stream.Write([Text.Encoding]::UTF8.GetBytes((ConvertTo-Json $Note -Depth 4 -Compress)))
         $stream.Flush($true)
     } finally { $stream.Dispose() }
-    [IO.File]::Move("$Path.region.new", "$Path.region.json", $true)
+    [IO.File]::Move("$File.new", $File, $true)
+}
+
+function Assert-RegionRoom {
+    param([string]$Path, [long]$Bytes)
+    $free = [IO.DriveInfo]::new([IO.Path]::GetPathRoot($Path)).AvailableFreeSpace
+    if ($free -lt $Bytes + $script:SpareBytes) { throw "Too little room for the copy of a region: $([math]::Round($free / 1GB)) GB free. Nothing was changed." }
 }
 
 function Save-FileRegion {
@@ -164,14 +178,13 @@ function Save-FileRegion {
     try {
         $range = Get-RewriteRange -Range ([KataFileRegion]::AllocatedRanges($source, $Offset, $Length)) -Gap 1MB
         if ($range.Bytes -eq 0) { return $false }
-        $free = [IO.DriveInfo]::new([IO.Path]::GetPathRoot($Path)).AvailableFreeSpace
-        if ($free -lt $range.Bytes + $script:SpareBytes) { throw "Too little room for the copy of a region: $([math]::Round($free / 1GB)) GB free. Nothing was changed." }
+        Assert-RegionRoom -Path $Path -Bytes $range.Bytes
         $target = [KataFileRegion]::Open("$Path.region", 'Create')
         try {
             $digest = [KataFileRegion]::Transfer($source, $range.Offset, $target, $range.Saved, $range.Length)
             if (-not (Test-RegionDigest $target $range.Saved $range.Length $digest)) { throw 'The copy of a region differs from the file. Nothing was changed.' }
         } finally { $target.Dispose() }
-        Write-RegionNote -Path $Path -Note @{ Size = [IO.RandomAccess]::GetLength($source); Offset = $Offset; Length = $Length; Digest = $digest; Range = $range }
+        Write-RegionNote -File "$Path.region.json" -Note @{ Size = [IO.RandomAccess]::GetLength($source); Offset = $Offset; Length = $Length; Digest = $digest; Range = $range }
     } finally { $source.Dispose() }
     return $true
 }
@@ -231,4 +244,80 @@ function Invoke-FileRewrite {
     } finally { Remove-FreeRoomReserve -Path $reserve.Path }
 }
 
-Export-ModuleMember -Function Get-RewriteRange, Clear-FileRange, Get-FilePieceLine, Get-FileRegionPlan, Save-FileRegion, Test-FileRegionOpen, Restore-FileRegion, Invoke-FileRewrite
+function Test-FileMoveOpen {
+    param([string]$Path)
+    return (Test-Path -LiteralPath "$Path.fresh.json")
+}
+
+function Test-FileDrained {
+    param([string]$Path)
+    $file = [KataFileRegion]::Open($Path, 'Open')
+    try { return ([KataFileRegion]::AllocatedRanges($file, 0, [IO.RandomAccess]::GetLength($file)).Count -eq 0) } finally { $file.Dispose() }
+}
+
+function Open-FileMove {
+    # Starts a move, or finds the one that was cut short; returns how many bytes of it are done.
+    param([string]$Path, [long]$Size)
+    $there = Test-Path -LiteralPath "$Path.fresh"
+    if (-not (Test-FileMoveOpen -Path $Path)) {
+        # Without the note nobody knows which of the two files holds a region.
+        if ($there) { throw "$Path.fresh has no note beside it. Nothing was changed." }
+        Write-RegionNote -File "$Path.fresh.json" -Note @{ Size = $Size; Done = 0 }
+    }
+    $note = Get-Content -LiteralPath "$Path.fresh.json" -Raw | ConvertFrom-Json
+    if ($note.Size -ne $Size) { throw 'The note of the move belongs to another file. Nothing was changed.' }
+    if ($note.Done -eq 0) { [KataFileRegion]::CreateSparse("$Path.fresh", $Size) }
+    elseif (-not $there -and ($note.Done -ne $Size -or (Test-FileDrained -Path $Path))) { throw "$Path.fresh is gone, and it held $($note.Done) bytes. Nothing was changed." }
+    return [long]$note.Done
+}
+
+function Move-FileRegion {
+    # Frees a region in the old file only after the new one read back the same and the note says so.
+    param([string]$Path, $Old, $New, [long]$Offset, [long]$Length, $Reserve)
+    $range = Get-RewriteRange -Range ([KataFileRegion]::AllocatedRanges($Old, $Offset, $Length)) -Gap 1MB
+    if ($range.Bytes) {
+        Open-FreeRoom -Reserve $Reserve -Bytes ($range.Bytes + $script:SpareBytes)
+        Assert-RegionRoom -Path $Path -Bytes $range.Bytes
+        $digest = [KataFileRegion]::Transfer($Old, $range.Offset, $New, $range.Offset, $range.Length)
+        if (-not (Test-RegionDigest $New $range.Offset $range.Length $digest)) { throw 'The copy of a region differs. The old file still holds it: run this again.' }
+    }
+    Write-RegionNote -File "$Path.fresh.json" -Note @{ Size = [IO.RandomAccess]::GetLength($Old); Done = $Offset + $Length }
+    [KataFileRegion]::Release($Old, $Offset, $Length)
+}
+
+function Complete-FileMove {
+    # The new file takes the name and the access rights of the old one in one step.
+    param([string]$Path)
+    if (Test-Path -LiteralPath "$Path.fresh") {
+        if (-not (Test-FileDrained -Path $Path)) { throw 'The old file still holds data. Nothing was deleted: run this again.' }
+        Set-Acl -LiteralPath "$Path.fresh" -AclObject (Get-Acl -LiteralPath $Path)
+        [IO.File]::Move("$Path.fresh", $Path, $true)
+    }
+    [IO.File]::Delete("$Path.fresh.json")
+}
+
+function Move-FileToFresh {
+    # Moves a file region by region into a new one, whose piece list starts empty; after a crash it goes on where it stopped.
+    param([string]$Path, [long]$RegionBytes = 10GB, [long]$KeepBytes = 4GB)
+    $size = (Get-Item -LiteralPath $Path).Length
+    $done = Open-FileMove -Path $Path -Size $size
+    # Without the new file the move is through already, and the old name holds the only copy.
+    if (Test-Path -LiteralPath "$Path.fresh") {
+        $reserve = New-FreeRoomReserve -Path "$Path.room" -KeepBytes $KeepBytes
+        $files = @([KataFileRegion]::Open($Path, 'Open'))
+        try {
+            $files += [KataFileRegion]::Open("$Path.fresh", 'Open')
+            if ($done) { [KataFileRegion]::Release($files[0], 0, $done) }
+            for ($at = $done; $at -lt $size; $at += $RegionBytes) {
+                Move-FileRegion -Path $Path -Old $files[0] -New $files[1] -Offset $at -Length ([math]::Min($RegionBytes, $size - $at)) -Reserve $reserve
+                Write-Host ('{0:HH:mm:ss} {1:N0} of {2:N0} GB moved' -f (Get-Date), (($at + $RegionBytes) / 1GB), ($size / 1GB))
+            }
+        } finally {
+            foreach ($file in $files) { $file.Dispose() }
+            Remove-FreeRoomReserve -Path $reserve.Path
+        }
+    }
+    Complete-FileMove -Path $Path
+}
+
+Export-ModuleMember -Function Move-FileToFresh, Test-FileMoveOpen, Get-RewriteRange, Clear-FileRange, Get-FilePieceLine, Get-FileRegionPlan, Save-FileRegion, Test-FileRegionOpen, Restore-FileRegion, Invoke-FileRewrite

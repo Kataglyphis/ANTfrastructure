@@ -25,14 +25,19 @@ Describe 'Repair-WslDisk builds one fixed defrag command' {
 Describe 'Repair-WslDisk knows a rewrite that was cut short' {
     . (Get-ScriptFunctionDefinition -ScriptPath $script:repairScript -FunctionName @('Assert-VhdxReady'))
     function Assert-VhdxPath { param($Path) }
+    $script:moving = $false
+    function Test-FileMoveOpen { param($Path) $script:moving -and $Path -like '*.rewriting' }
     $script:readyDisk = Join-Path ([IO.Path]::GetTempPath()) "ready-$PID.vhdx"
 
     It 'lets only the modes that can finish it go on' {
         Assert-Throws { Assert-VhdxReady -Path $script:readyDisk -Mode Report } -MessagePattern 'Not found'
         [IO.File]::WriteAllText("$($script:readyDisk).rewriting", 'x')
         try {
-            foreach ($mode in 'Rewrite', 'Maintain') { Assert-VhdxReady -Path $script:readyDisk -Mode $mode }
+            foreach ($mode in 'Rewrite', 'Maintain', 'Renew') { Assert-VhdxReady -Path $script:readyDisk -Mode $mode }
             foreach ($mode in 'Report', 'Compact', 'Watch', 'Table') { Assert-Throws { Assert-VhdxReady -Path $script:readyDisk -Mode $mode } -MessagePattern 'cut short' }
+            $script:moving = $true
+            Assert-VhdxReady -Path $script:readyDisk -Mode Renew
+            foreach ($mode in 'Rewrite', 'Maintain', 'Report') { Assert-Throws { Assert-VhdxReady -Path $script:readyDisk -Mode $mode } -MessagePattern 'run -Renew again' }
         } finally { [IO.File]::Delete("$($script:readyDisk).rewriting") }
     }
 }
@@ -193,17 +198,22 @@ Describe 'Repair-WslDisk reads the installed task and its result' {
 }
 
 Describe 'Repair-WslDisk rewrites the disk under a name WSL cannot attach' {
-    . (Get-ScriptFunctionDefinition -ScriptPath $script:repairScript -FunctionName @('Stop-IdleWsl', 'Use-HeldDisk', 'Invoke-WslDiskRewrite', 'Move-ReleasedFile'))
+    . (Get-ScriptFunctionDefinition -ScriptPath $script:repairScript -FunctionName @('Stop-IdleWsl', 'Use-HeldDisk', 'Invoke-WslDiskRewrite', 'Invoke-WslDiskRenewal', 'Move-ReleasedFile'))
     $script:rewriteDisk = Join-Path ([IO.Path]::GetTempPath()) "rewrite-$PID.vhdx"
     function Reset-RewriteDisk {
         foreach ($name in $script:rewriteDisk, "$($script:rewriteDisk).rewriting") { [IO.File]::Delete($name) }
         [IO.File]::WriteAllText($script:rewriteDisk, 'data')
-        $script:steps = @(); $script:busy = $false; $script:open = $false; $script:percent = 40; $script:fail = ''
+        $script:steps = @(); $script:busy = $false; $script:open = $false; $script:moving = $false; $script:percent = 40; $script:fail = ''
     }
     function Test-WslBusy { $script:busy }
     function wsl.exe { $script:steps += "wsl $args"; $global:LASTEXITCODE = 0 }
     function Get-VhdxListPercent { param($Path) $script:percent }
     function Test-FileRegionOpen { param($Path) $script:open }
+    function Test-FileMoveOpen { param($Path) $script:moving }
+    function Restore-FileRegion { param($Path) $script:steps += "restore $(Split-Path $Path -Leaf)" }
+    function Move-FileToFresh { param($Path) $script:steps += "move $(Split-Path $Path -Leaf) $(Test-Path -LiteralPath $script:rewriteDisk)"; if ($script:fail) { throw $script:fail } }
+    function Compress-VhdxList { param($Path) $script:steps += "compact $(Split-Path $Path -Leaf)" }
+    function Show-VhdxList { param($Label, $Path) }
     function Invoke-FileRewrite {
         param($Path, $Enough, $Deadline)
         $script:steps += "rewrite $(Split-Path $Path -Leaf) $(Test-Path -LiteralPath $script:rewriteDisk)"
@@ -251,6 +261,20 @@ Describe 'Repair-WslDisk rewrites the disk under a name WSL cannot attach' {
         Invoke-WslDiskRewrite -Path $script:rewriteDisk -TargetPercent 50 -BudgetMinutes 1
         Assert-Equal "rewrite $($script:heldLeaf) False" ($script:steps -join '|')
         Assert-True (Test-Path -LiteralPath $script:rewriteDisk)
+    }
+
+    It 'moves the disk under the held name, after a region that was left open, and compacts the new file' {
+        Reset-RewriteDisk
+        Invoke-WslDiskRenewal -Path $script:rewriteDisk
+        Assert-Equal "wsl --shutdown|restore $($script:heldLeaf)|move $($script:heldLeaf) False|compact $(Split-Path $script:rewriteDisk -Leaf)" ($script:steps -join '|')
+        Assert-Equal 'data' ([IO.File]::ReadAllText($script:rewriteDisk))
+    }
+
+    It 'keeps the disk out of reach while it lies in two files' {
+        Reset-RewriteDisk; $script:fail = 'power cut'; $script:moving = $true
+        $said = & { try { Invoke-WslDiskRenewal -Path $script:rewriteDisk } catch { "$_" } } 6>&1
+        Assert-Match 'run -Renew again' ($said -join ' ')
+        Assert-True (-not (Test-Path -LiteralPath $script:rewriteDisk)) 'half of the disk would be missing'
     }
 
     It 'fails when the list stays too full' {

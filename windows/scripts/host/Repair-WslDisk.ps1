@@ -21,6 +21,8 @@ param(
     [Parameter(ParameterSetName = 'Apply', Mandatory)][switch]$Apply,
     # Stops WSL and rewrites the most scattered regions of the disk; works while a compaction hangs, and needs no elevation.
     [Parameter(ParameterSetName = 'Rewrite', Mandatory)][switch]$Rewrite,
+    # Stops WSL and moves the disk into a new file, whose piece list starts empty; the cure for a compaction that hangs.
+    [Parameter(ParameterSetName = 'Renew', Mandatory)][switch]$Renew,
     # Everything that is due, in turn: block table, file system check, room of freed blocks, piece list. Stops WSL.
     [Parameter(ParameterSetName = 'Maintain', Mandatory)][switch]$Maintain,
     [Parameter(ParameterSetName = 'Maintain')][Parameter(ParameterSetName = 'Rewrite')][ValidateRange(1, 99)][int]$TargetPercent = 74,
@@ -220,7 +222,8 @@ function Use-HeldDisk {
     }
     try { & $Body $held }
     finally {
-        if (Test-FileRegionOpen -Path $held) { Write-Host "One region is still open, so WSL cannot start: run -Rewrite again, it goes on from $held.region." }
+        if (Test-FileMoveOpen -Path $held) { Write-Host 'The disk lies in two files, so WSL cannot start: run -Renew again, it goes on where it stopped.' }
+        elseif (Test-FileRegionOpen -Path $held) { Write-Host "One region is still open, so WSL cannot start: run -Rewrite again, it goes on from $held.region." }
         else { Move-ReleasedFile -From $held -To $Path }
     }
 }
@@ -234,6 +237,17 @@ function Invoke-WslDiskRewrite {
     }
     Use-HeldDisk -Path $Path -Body { param($held) Invoke-FileRewrite -Path $held -Enough $enough -Deadline (Get-Date).AddMinutes($BudgetMinutes) }
     if ((Get-VhdxListPercent -Path $Path) -gt $TargetPercent) { throw "The piece list is still over $TargetPercent % full." }
+}
+
+function Invoke-WslDiskRenewal {
+    param([string]$Path)
+    Use-HeldDisk -Path $Path -Body {
+        param($held)
+        Restore-FileRegion -Path $held
+        Move-FileToFresh -Path $held
+    }
+    Compress-VhdxList -Path $Path
+    Show-VhdxList -Label 'after' -Path $Path
 }
 
 function Invoke-WslRoot {
@@ -286,12 +300,13 @@ function Invoke-WslDiskMaintenance {
 }
 
 function Assert-VhdxReady {
-    # Only -Rewrite and -Maintain can go on with a disk whose rewrite was cut short.
+    # A disk that was cut short: only -Renew ends a move, and only these three a rewrite.
     param([string]$Path, [string]$Mode)
     Assert-VhdxPath -Path $Path
     $cutShort = Test-Path -LiteralPath "$Path.rewriting"
     if (-not $cutShort -and -not (Test-Path -LiteralPath $Path)) { throw "Not found: $Path" }
-    if ($cutShort -and $Mode -notin 'Rewrite', 'Maintain') { throw 'A rewrite of this disk was cut short: run -Rewrite again, it goes on where it stopped.' }
+    if ((Test-FileMoveOpen -Path "$Path.rewriting") -and $Mode -ne 'Renew') { throw 'The disk lies in two files: run -Renew again, it goes on where it stopped.' }
+    if ($cutShort -and $Mode -notin 'Rewrite', 'Maintain', 'Renew') { throw 'A rewrite of this disk was cut short: run -Rewrite again, it goes on where it stopped.' }
 }
 
 if (-not $VhdxPath) { $VhdxPath = Get-WslDefaultVhdx }
@@ -303,6 +318,7 @@ switch ($PSCmdlet.ParameterSetName) {
         Invoke-WslDiskMaintenance -Path $VhdxPath -TargetPercent $TargetPercent -BudgetMinutes $BudgetMinutes -BackupDir $LogDir -CheckScript (Join-Path $PSScriptRoot '..\..\..\linux\host-config\check-wsl-root.sh' -Resolve)
     }
     'Rewrite' { Invoke-WslDiskRewrite -Path $VhdxPath -TargetPercent $TargetPercent -BudgetMinutes $BudgetMinutes }
+    'Renew' { Invoke-WslDiskRenewal -Path $VhdxPath }
     'Table' {
         if ((wsl.exe --list --running --quiet) -join '' -replace "`0", '') { throw 'WSL runs: stop it first, nothing was changed.' }
         Write-Host "Cleared $(@(Repair-VhdxBlockTable -Path $VhdxPath -BackupPath $BackupPath).Count) stale entries."

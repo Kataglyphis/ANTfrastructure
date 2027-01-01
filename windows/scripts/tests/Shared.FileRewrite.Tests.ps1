@@ -142,5 +142,97 @@ if ($IsWindows) {
         }
     }
 
+    function Invoke-TestMove { param($File) Move-FileToFresh -Path $File.Path -RegionBytes 16MB -KeepBytes ([long]::MaxValue) 6>$null }
+    function Stop-TestMove {
+        # Runs a move in which one of the module's own functions fails at its n-th call.
+        param($File, [string]$Function, [int]$Call)
+        & (Get-Module WindowsFileRewrite.Common) {
+            param($Path, $Function, $Call)
+            $script:left = $Call; $script:real = Get-Content "function:$Function"
+            Set-Item "function:script:$Function" { if (--$script:left -eq 0) { throw 'power cut' }; & $script:real @args }
+            try { Move-FileToFresh -Path $Path -RegionBytes 16MB -KeepBytes ([long]::MaxValue) 6>$null } catch { "$_" } finally { Set-Item "function:script:$Function" $script:real }
+        } $File.Path $Function $Call
+    }
+    function Get-MovedByte { param($File) (Get-Content -LiteralPath "$($File.Path).fresh.json" -Raw | ConvertFrom-Json).Done }
+
+    Describe 'WindowsFileRewrite moves a file into a new one' {
+        It 'keeps every byte, hole and access right, and leaves one file with a short list' {
+            $file = New-ScatteredFile 'move.bin'
+            $null = icacls.exe $file.Path /grant '*S-1-5-32-546:(R)'
+            $rights = (Get-Acl -LiteralPath $file.Path).Sddl
+            $id = fsutil.exe file queryFileID $file.Path
+            Invoke-TestMove $file
+            Assert-True (Test-Whole $file) 'every byte is the same'
+            Assert-True ((fsutil.exe file queryFileID $file.Path) -cne $id) 'it must be another file, or its list is the old one'
+            Assert-True ((Get-CombEntry $file) -lt 20) "the comb still has $(Get-CombEntry $file) entries"
+            Assert-Equal $rights (Get-Acl -LiteralPath $file.Path).Sddl
+            Assert-Match 'SparseFile' "$((Get-Item -LiteralPath $file.Path).Attributes)"
+            Assert-Equal $false (Save-FileRegion -Path $file.Path -Offset 16MB -Length 16MB) 'the hole takes no room'
+            Assert-Equal 1 @(Get-ChildItem "$($file.Path)*").Count
+        }
+
+        $cuts = @(
+            @{ Name = 'before the first region is noted'; Function = 'Test-RegionDigest'; Call = 1; Done = 0 }
+            @{ Name = 'while the third region is copied'; Function = 'Test-RegionDigest'; Call = 2; Done = 32MB }
+            @{ Name = 'before the third region is noted'; Function = 'Write-RegionNote'; Call = 4; Done = 32MB }
+            @{ Name = 'when everything is moved'; Function = 'Complete-FileMove'; Call = 1; Done = 64MB }
+        )
+        foreach ($cut in $cuts) {
+            It "goes on after a crash $($cut.Name)" {
+                $file = New-ScatteredFile "$($cut.Name).bin"
+                Assert-Equal 'power cut' (Stop-TestMove $file -Function $cut.Function -Call $cut.Call)
+                Assert-Equal $cut.Done (Get-MovedByte $file)
+                Assert-True (Test-FileMoveOpen -Path $file.Path)
+                Invoke-TestMove $file
+                Assert-True (Test-Whole $file) 'every byte is the same'
+                Assert-Equal 1 @(Get-ChildItem "$($file.Path)*").Count
+            }
+        }
+
+        It 'frees what the note names when the crash came between the note and the freeing' {
+            $file = New-ScatteredFile 'unfreed.bin'
+            $old = [IO.File]::ReadAllBytes($file.Path)
+            $null = Stop-TestMove $file -Function 'Complete-FileMove' -Call 1
+            $stream = [IO.File]::OpenWrite($file.Path)
+            try { $stream.Position = 48MB; $stream.Write($old, 48MB, 4MB) } finally { $stream.Dispose() }
+            Invoke-TestMove $file
+            Assert-True (Test-Whole $file)
+        }
+
+        It 'only drops the note when the new file has the name already' {
+            $file = New-ScatteredFile 'named.bin'
+            [IO.File]::WriteAllText("$($file.Path).fresh.json", '{"Size":67108864,"Done":67108864}')
+            Invoke-TestMove $file
+            Assert-True (Test-Whole $file) 'nothing was freed'
+            Assert-True (-not (Test-FileMoveOpen -Path $file.Path))
+        }
+
+        It 'frees nothing when the new file reads back wrong' {
+            $file = New-ScatteredFile 'wrong.bin'
+            & (Get-Module WindowsFileRewrite.Common) {
+                param($Path)
+                $real = Get-Content function:Test-RegionDigest
+                function script:Test-RegionDigest { $false }
+                try { Assert-Throws { Move-FileToFresh -Path $Path -RegionBytes 16MB -KeepBytes ([long]::MaxValue) 6>$null } -MessagePattern 'copy of a region differs' } finally { Set-Item function:script:Test-RegionDigest $real }
+            } $file.Path
+            Assert-True (Test-Whole $file)
+        }
+
+        $strays = @(
+            @{ Name = 'a new file without a note'; Pattern = 'has no note'; Note = ''; Fresh = $true }
+            @{ Name = 'a note of another file'; Pattern = 'belongs to another file'; Note = '{"Size":5,"Done":0}'; Fresh = $true }
+            @{ Name = 'a new file that is gone'; Pattern = 'is gone'; Note = '{"Size":67108864,"Done":16777216}'; Fresh = $false }
+        )
+        foreach ($stray in $strays) {
+            It "refuses $($stray.Name)" {
+                $file = New-ScatteredFile "$($stray.Name).bin"
+                if ($stray.Fresh) { [IO.File]::WriteAllText("$($file.Path).fresh", 'x') }
+                if ($stray.Note) { [IO.File]::WriteAllText("$($file.Path).fresh.json", $stray.Note) }
+                Assert-Throws { Invoke-TestMove $file } -MessagePattern $stray.Pattern
+                Assert-True (Test-Whole $file) 'the file was not touched'
+            }
+        }
+    }
+
     [IO.Directory]::Delete($script:rewriteRoot, $true)
 }
