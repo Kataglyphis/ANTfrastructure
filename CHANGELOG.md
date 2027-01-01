@@ -23,6 +23,13 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+## 2027-01-01 — A stopped image run goes on, and it clears between its builds
+
+- `family-run.sh --resume DIR` skips what the stopped run uploaded, and uploads a green build without building it again
+  ([docs](docs/family-run.md#going-on-after-a-stop)). Before, every new start began at the first arch of a variant.
+- A `--split-arches` run drops the finished arch's own layers before the next arch starts
+  ([docs](docs/family-run.md#a-disk-too-small-for-all-arches)). The rebuild lost 11 hours to a full disk.
+
 ## 2027-01-01 — The Android libraries build side by side
 
 - The five library stages of `Dockerfile.android` shared one locked apt folder, so each waited for the whole build of the one

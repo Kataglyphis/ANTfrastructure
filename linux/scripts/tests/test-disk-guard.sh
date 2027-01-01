@@ -762,7 +762,7 @@ t_assert_eq "0" "$(grep -c -v -e 'type==regular' "${_dropped}.du")" "a cache mou
 : > "${_dropped}"
 t_assert_contains "$(_disk_guard_drop_layers_since "" 2>&1)" "its layers stay"
 _DROP_DU='not json'
-t_assert_contains "$(_disk_guard_drop_layers_since 1 2>&1)" "its layers stay"
+t_assert_contains "$(_disk_guard_drop_layers_since 1 2>&1)" "build's layers stay"
 t_assert_eq "" "$(cat "${_dropped}")" "without a time or records nothing is pruned"
 
 t_summary

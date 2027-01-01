@@ -158,5 +158,53 @@
   "replace": "\"$(basename \"${FR_STATE}\")\" \"$1\"; }",
   "test": "bash linux/scripts/tests/test-family-run.sh",
   "why": "the index refuses wrappers whose run ids differ"
+ },
+ {
+  "id": "lib.family-run-resume-skips",
+  "target": "linux/scripts/family-run.sh",
+  "find": "    if fr_uploaded \"${v}\"; then fr_note skip",
+  "replace": "    if false; then fr_note skip",
+  "test": "bash linux/scripts/tests/test-family-run.sh",
+  "why": "a start after a stop built every finished arch of the variant again"
+ },
+ {
+  "id": "lib.family-run-resume-reuploads",
+  "target": "linux/scripts/family-run.sh",
+  "find": "if [ -e \"${FR_STATE}/green.${v}\" ]; then",
+  "replace": "if false; then",
+  "test": "bash linux/scripts/tests/test-family-run.sh",
+  "why": "a failed upload would cost the whole build, whose layers are gone"
+ },
+ {
+  "id": "lib.family-run-resume-fresh-pins",
+  "target": "linux/scripts/family-run.sh",
+  "find": " \"${FR_STATE}/$1.digests\"; }",
+  "replace": " ; }",
+  "test": "bash linux/scripts/tests/test-family-run.sh",
+  "why": "the old pins refuse the upload of the new build"
+ },
+ {
+  "id": "lib.family-run-resume-missing-wrapper",
+  "target": "linux/scripts/family-run.sh",
+  "find": "{ rm -f \"${FR_STATE}/green.${v}\"; return 3; }",
+  "replace": "return 3",
+  "test": "bash linux/scripts/tests/test-family-run.sh",
+  "why": "every resume would try to upload a wrapper that is gone"
+ },
+ {
+  "id": "lib.family-run-drops-own-layers",
+  "target": "linux/scripts/family-run.sh",
+  "find": "    fr_drop_layers \"${v}\" \"${started}\"\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-family-run.sh",
+  "why": "the finished arch's 109 GB filled the disk of the next one"
+ },
+ {
+  "id": "lib.family-run-keeps-shared-layers",
+  "target": "linux/scripts/family-run.sh",
+  "find": "  [ \"$(fr_variant \"$1\")\" != latest ] \\\n    || since=",
+  "replace": "  : || since=",
+  "test": "bash linux/scripts/tests/test-family-run.sh",
+  "why": "the compiler and sdk layers of the run would go too, and the next arch reads them"
  }
 ]

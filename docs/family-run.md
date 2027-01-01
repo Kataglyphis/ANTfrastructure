@@ -11,6 +11,7 @@ bash linux/scripts/family-run.sh --dry-run                               # print
 bash linux/scripts/family-run.sh                                         # all three
 bash linux/scripts/family-run.sh --from-variant nvidia                   # resume there
 bash linux/scripts/family-run.sh --from-variant nvidia --split-arches    # one arch at a time
+bash linux/scripts/family-run.sh --split-arches --resume <state dir>     # go on after a stop
 ```
 
 `--no-push` uploads nothing. A variant then needs `CROSS_NO_PUSH_FORCE=1`.
@@ -29,6 +30,17 @@ bash linux/scripts/family-run.sh --from-variant nvidia --split-arches    # one a
 - State lives in `logs/family-run/<stamp>/`. Retry an upload with
   `CROSS_VARIANT=<v> family-run.sh --upload <v> --state <dir>`.
 
+## Going on after a stop
+
+`--resume DIR` takes the state directory of a stopped run and that run's other options. The plan names what it skips.
+
+- An uploaded build is skipped, index included.
+- A build that was green but not uploaded is only uploaded. If its wrapper is gone, that upload fails, and the next
+  resume builds it again.
+- Any other build starts anew, and its old digest pins go.
+
+The commit may differ: `CHAIN_REF` names the one with the fix. An index can then hold arches of two commits.
+
 ## A disk too small for all arches
 
 Use `--split-arches` when `--disk-check` refuses a variant's arches together.
@@ -37,6 +49,9 @@ Use `--split-arches` when `--disk-check` refuses a variant's arches together.
 - One index follows the variant's last arch. It waits until every arch is in the registry. A failed upload
   stops it.
 - The index step pulls a freed wrapper again.
+- After each green build, the layers made since its SDK stage leave BuildKit's store. No later build reads them, and the
+  registry has the stages. For amd64 that was 109 GB of 152 GB on 2027-01-01. Cache mounts and everything up to the
+  SDK stay.
 - Retry one arch with `--upload <v>.<arch>`.
 
 ## Starting an arch by hand
