@@ -181,3 +181,13 @@ Reading the hits, in order of what they mean:
 
 `-n` matters: it gives you the line number to seek to, which is the point of the
 exercise on a log too large to read.
+
+## Steps that share a locked cache mount build in turn
+
+A RUN holds a mount with `sharing=locked` until the RUN ends. Two stages that could build side by side then wait for each
+other, and each waiting step still takes one of BuildKit's `max-parallelism` slots. The log shows such a step with no output
+at all, and the processor load stays near zero.
+
+The five Android libraries shared one apt folder for that reason and built in turn. Each one has its own folder now: the mount
+id ends in `${ANDROID_LIB}`. `test-parallel-stage-locks.sh` fails when two stages of `Dockerfile.android` share a locked id and
+neither builds on the other. It reads that Dockerfile only, and it does not see a wait that comes from `COPY --from`.
