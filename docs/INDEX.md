@@ -177,7 +177,7 @@ the split. Where a rule, a mechanism, a change or a decision goes inside one rep
 | Who calls which hub entry point | [`consumer-inventory.md`](consumer-inventory.md) |
 | Weekly fleet health | [`fleet-health.md`](fleet-health.md) |
 | The shared Bash libraries, shell safety, `run-lint-gates.sh`, `run-in-ci-image.sh`, the API generator | [`shared-script-libraries.md`](shared-script-libraries.md) |
-| Python CI lanes, the `uv` traps, the Windows build driver, artifact retention | [`python-ci.md`](python-ci.md) |
+| Python CI lanes, `uv` traps, the Windows driver, artifact retention, speed | [`python-ci.md`](python-ci.md), [`python-lane-speed.md`](python-lane-speed.md) |
 | A CMake product's Windows build with a thin `Build-Windows.ps1` | [`cmake-product-build.md`](cmake-product-build.md) |
 | A Python app as a relocatable folder and its packages | [`python-app-bundles.md`](python-app-bundles.md) |
 | An app package's description, licence, version history and update address | [`app-package-metadata.md`](app-package-metadata.md) |

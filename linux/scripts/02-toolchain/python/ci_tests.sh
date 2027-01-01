@@ -4,7 +4,7 @@
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-source "$SCRIPT_DIR/ci-common.sh" || { echo "Error: failed to source ci-common.sh" >&2; exit 1; }
+source "$SCRIPT_DIR/ci-compiler-cache.sh" || { echo "Error: failed to source ci-compiler-cache.sh" >&2; exit 1; }
 
 detect_workspace
 
@@ -20,6 +20,7 @@ if [[ "${1:-}" == "-h" || "${1:-}" == "--help" ]]; then
   echo "  \$PYTHON_COVERAGE_EXTRA (comma list of DIR=MIN) measures each further source tree with its own floor"
   echo "  \$FREE_THREADED_SYNC_EXTRAS (comma list) makes a free-threaded leg sync only those extras and gate"
   echo "  \$SYNC_EXTRAS (comma list) makes every leg sync only those extras and gate"
+  echo "  \$PYTHON_BUILD_COMPILER_CACHE=on compiles what a sync builds through sccache; it needs \$CC and \$CXX"
   echo "  A bench/ directory runs as 'pytest bench/', and its failure fails the leg"
   exit 0
 fi
@@ -142,7 +143,7 @@ for V in $PY_VERSIONS; do
 
   # An experimental interpreter may fail its sync without failing the matrix, but never silently.
   if [ "$experimental" -eq 1 ]; then
-    if ! uv_sync_project; then
+    if ! python_ci_cached_command uv_sync_project; then
       echo "::warning title=Python ${V} not tested::its dependencies did not sync, so no test ran on it (experimental leg)"
       warn "[experimental] Failed to sync dependencies for $V; continuing"
       uv_venv_deactivate
@@ -150,9 +151,9 @@ for V in $PY_VERSIONS; do
       continue
     fi
   elif [ -n "$leg_extras" ]; then
-    UV_SYNC_EXTRAS="$leg_extras" uv_sync_project
+    UV_SYNC_EXTRAS="$leg_extras" python_ci_cached_command uv_sync_project
   else
-    uv_sync_project
+    python_ci_cached_command uv_sync_project
   fi
 
   pytest_args=(
