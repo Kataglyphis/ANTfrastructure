@@ -23,6 +23,11 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+## 2027-01-01 — A model for search by meaning can be released
+
+- `release_data_item.py` knows the kind `text-embedding`: the archive, the licence files, the metadata and the contract, without
+  packages or a loose checkpoint ([data-repositories.md](docs/data-repositories.md#check-the-exact-payload)).
+
 ## 2027-01-01 — The Android libraries build side by side
 
 - The five library stages of `Dockerfile.android` shared one locked apt folder, so each waited for the whole build of the one

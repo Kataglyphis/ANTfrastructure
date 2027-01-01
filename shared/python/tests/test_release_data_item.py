@@ -11,6 +11,7 @@ import tempfile
 import unittest
 from contextlib import redirect_stderr, redirect_stdout
 from functools import partial
+from itertools import product
 from pathlib import Path
 from typing import Any
 from unittest import mock
@@ -80,6 +81,18 @@ class HappyPathTest(FixtureTest):
         self.assertNotIn("upstream.pth", {path.name for path in prepared.files})
         self.assertIn("A disposable GenAI summary.\n\nLicense: Apache-2.0", prepared.notes)
 
+    def test_embedding_has_neither_packages_nor_a_loose_checkpoint(self) -> None:
+        fixture = self.fixture(variant="embedding", version=2)
+        prepared = fixture.prepare()
+        self.assertEqual(
+            {path.name for path in prepared.files},
+            {
+                "demo-cpu.tar.xz", "demo.LICENSE", "demo.NOTICE", "demo.model.json",
+                "demo.contract.tar.gz", "SHA256SUMS",
+            },
+        )
+        self.assertIn("A disposable embedding summary.\n\nLicense: Apache-2.0", prepared.notes)
+
     def test_asset_payload_credit_and_notes(self) -> None:
         fixture = self.fixture(kind="asset", variant="asset", version=2)
         prepared = fixture.prepare()
@@ -141,13 +154,15 @@ class IdentityTest(FixtureTest):
         fixture.update_spec(lambda spec: spec.__setitem__("release", 4))
         self.assertEqual(fixture.item().version, 4)
 
-    def test_genai_requires_matching_integer_release_and_package(self) -> None:
-        for value in (None, True, 2, "1"):
-            with self.subTest(value=value), tempfile.TemporaryDirectory() as temporary:
-                fixture = Fixture(Path(temporary) / "checkout", "model", "genai")
+    def test_genai_and_embedding_require_a_matching_integer_release(self) -> None:
+        for variant, value in product(("genai", "embedding"), (None, True, 2, "1")):
+            with self.subTest(variant=variant, value=value), tempfile.TemporaryDirectory() as temporary:
+                fixture = Fixture(Path(temporary) / "checkout", "model", variant)
                 fixture.update_spec(partial(set_or_pop, key="release", value=value))
                 with self.assertRaises(subject.ReleaseError):
                     fixture.item()
+
+    def test_genai_requires_its_package(self) -> None:
         with tempfile.TemporaryDirectory() as temporary:
             fixture = Fixture(Path(temporary) / "checkout", "model", "genai")
             fixture.update_spec(lambda spec: spec.pop("package"))
@@ -237,7 +252,7 @@ class OfflineCliTest(FixtureTest):
         run.assert_not_called()
 
     def test_notes_only_prints_exact_notes_without_github(self) -> None:
-        for kind, variant in (("model", "detector"), ("model", "genai"), ("asset", "asset")):
+        for kind, variant in (("model", "detector"), ("model", "genai"), ("model", "embedding"), ("asset", "asset")):
             with self.subTest(kind=kind, variant=variant), tempfile.TemporaryDirectory() as temporary:
                 fixture = Fixture(Path(temporary) / "checkout", kind, variant)
                 expected = fixture.prepare().notes

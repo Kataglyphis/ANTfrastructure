@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import re
+import shutil
 import subprocess
 import sys
 import unittest
@@ -16,6 +17,8 @@ import verify_workflow_conventions as conventions
 
 WORKFLOW = ROOT / ".github/workflows/release-data-item.yml"
 SHA_PIN = re.compile(r"[0-9a-f]{40}\Z")
+# Windows searches System32 first, whose bash.exe is WSL's launcher.
+BASH = shutil.which("bash") or "bash"
 
 
 def plain(node: Any) -> Any:
@@ -69,7 +72,7 @@ class WorkflowContractTest(unittest.TestCase):
         for ref_type, expected in (("branch", 1), ("tag", 0)):
             with self.subTest(ref_type=ref_type):
                 script = f"REF_TYPE={ref_type}\nGITHUB_REF_NAME=demo-v1\nexport REF_TYPE GITHUB_REF_NAME\n{self.guard_run}"
-                result = subprocess.run(["bash"], input=script.encode("utf-8"), capture_output=True, check=False)
+                result = subprocess.run([BASH], input=script.encode("utf-8"), capture_output=True, check=False)
                 self.assertEqual(result.returncode, expected, result.stderr.decode("utf-8"))
 
     def test_checkout_uses_the_caller_revision_and_pinned_hub_submodule(self) -> None:

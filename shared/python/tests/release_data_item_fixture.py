@@ -180,7 +180,7 @@ class Fixture:
         spec: dict[str, Any] = {
             "name": self.name,
             "file": f"{self.name}.onnx" if self.variant == "detector" else f"{self.name}-cpu.tar.xz",
-            "summary": "A disposable detector summary." if self.variant == "detector" else "A disposable GenAI summary.",
+            "summary": f"A disposable {'GenAI' if self.variant == 'genai' else self.variant} summary.",
             "license": "Apache-2.0",
             "license_obligations": ["Display the model credit."],
             "upstream": {
@@ -192,13 +192,16 @@ class Fixture:
             spec["kind"] = "text-generation"
             spec["release"] = self.version
             spec["package"] = {"name": "disposable-model"}
+        elif self.variant == "embedding":
+            spec["kind"] = "text-embedding"
+            spec["release"] = self.version
         write_json(self.spec_path, spec)
         contract = archive_bytes(contract_entries(), "gz")
         self.payload.mkdir()
         (self.payload / spec["file"]).write_bytes(b"transformed model bytes\n")
         if self.variant == "detector":
             (self.payload / "upstream.pth").write_bytes(checkpoint)
-        else:
+        elif self.variant == "genai":
             release = spec["release"]
             package = spec["package"]["name"]
             for name in (
