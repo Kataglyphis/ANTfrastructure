@@ -323,7 +323,7 @@
   "id": "cross-build.stage-upload-runtime-waits",
   "target": "linux/scripts/build-cross-chain.sh",
   "find": "    stage_uploads_finish || { _chain_status_emit runtime failed; return 1; }\n",
-  "replace": "",
+  "replace": "    :\n",
   "test": "bash linux/scripts/tests/test-no-push-android-pin.sh",
   "why": "the package pulls android by registry digest"
  },
