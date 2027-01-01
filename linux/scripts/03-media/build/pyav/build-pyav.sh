@@ -135,7 +135,8 @@ pyav_build_wheel() {
     fi
 
     cc="${CC:-gcc}"
-    cflags="-O2"
+    # PyAV adds -flto, and lld links GCC's slim LTO objects into an empty module without an error.
+    cflags="-O2 -ffat-lto-objects"
     ldflags="$(pyav_link_flags)"
 
     if cross_build_is_active; then
@@ -176,6 +177,19 @@ pyav_build_wheel() {
     )
 }
 
+# <wheel>: 0 when each of its extensions exports an init function, for any target architecture.
+pyav_exports_module() {
+    local dir so found=0
+    dir="$(mktemp -d)"
+    "${BUILD_PYTHON}" -m zipfile -e "$1" "${dir}" || return 1
+    while IFS= read -r so; do
+        readelf -Ws --dyn-syms "${so}" | grep -Eq -e ' (GLOBAL|WEAK) +DEFAULT +[0-9]+ PyInit_' || { rm -rf "${dir}"; return 1; }
+        found=1
+    done < <(find "${dir}" -name '*.so')
+    rm -rf "${dir}"
+    [ "${found}" = 1 ] || return 1
+}
+
 # Report the RESULT (the extension actually inside the wheel), never just the intent.
 pyav_report() {
     local wheel
@@ -185,13 +199,7 @@ pyav_report() {
     [ "${#wheels[@]}" -gt 0 ] || pyav_fail "bdist_wheel produced no av-*.whl in ${PYAV_WHEELS_DIR}"
     for wheel in "${wheels[@]}"; do
         info "Built $(basename "${wheel}")"
-        "${BUILD_PYTHON}" - "${wheel}" <<'PY' || true
-import sys
-import zipfile
-
-names = [n for n in zipfile.ZipFile(sys.argv[1]).namelist() if n.endswith(".so")]
-print(f"  PyAV wheel carries {len(names)} extension(s); e.g. {names[0] if names else '<none>'}")
-PY
+        pyav_exports_module "${wheel}" || pyav_fail "$(basename "${wheel}") holds no module Python can load"
     done
 }
 

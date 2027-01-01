@@ -14,5 +14,21 @@
   "replace": "    true || pyav_fail",
   "test": "bash linux/scripts/tests/test-pyav-sdist.sh",
   "why": "a moved version would be fetched without a checksum to check"
+ },
+ {
+  "id": "lib.pyav-module-loads",
+  "target": "linux/scripts/03-media/build/pyav/build-pyav.sh",
+  "find": "|| { rm -rf \"${dir}\"; return 1; }",
+  "replace": "|| true",
+  "test": "bash linux/scripts/tests/test-pyav-sdist.sh",
+  "why": "lld linked GCC's LTO objects into an empty module, and the wheel looked complete"
+ },
+ {
+  "id": "lib.pyav-fat-lto",
+  "target": "linux/scripts/03-media/build/pyav/build-pyav.sh",
+  "find": "-O2 -ffat-lto-objects",
+  "replace": "-O2",
+  "test": "bash linux/scripts/tests/test-pyav-sdist.sh",
+  "why": "without machine code in the objects, lld links an empty module"
  }
 ]

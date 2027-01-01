@@ -29,6 +29,21 @@ PYAV_VERSION=0.0.1
 t_assert_contains "$(_fetch "${DIR}")" "ERR PyAV wheel not built: sdist.sha256 names no av-0.0.1.tar.gz"
 t_assert_fails test -e "${W}/asked"
 
+t_case "an extension without an init function is refused: lld links GCC's slim LTO objects to nothing"
+t_needs "a C compiler, readelf and python3" bash -c 'command -v gcc readelf python3'
+eval "$(t_fn_src "${SH}" pyav_exports_module)"
+BUILD_PYTHON=python3
+_wheel() {
+  mkdir -p "${W}/$1/av"
+  printf '%s\n' "$2" | gcc -shared -fPIC -x c -o "${W}/$1/av/_bundle.so" -
+  (cd "${W}/$1" && python3 -m zipfile -c "../$1.whl" av)
+}
+_wheel full 'int PyInit__bundle(void) { return 0; }'
+t_assert_ok pyav_exports_module "${W}/full.whl"
+_wheel empty 'static int unused;'
+t_assert_fails pyav_exports_module "${W}/empty.whl"
+t_assert_contains "$(t_fn_src "${SH}" pyav_build_wheel)" "-ffat-lto-objects"
+
 t_case "a PyAV that does not build stops the stage"
 for _fn in pyav_preflight pyav_install_build_requirements pyav_fetch pyav_report pyav_build_free_threaded_wheel; do eval "${_fn}() { :; }"; done
 pyav_build_wheel() { return 1; }

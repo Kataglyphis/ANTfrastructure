@@ -1821,7 +1821,8 @@ set — setuptools itself reads them
 
 PyAV builds from its PyPI sdist, as on Windows: since 19.1 the Git tag lacks the generated Cython sources. The sdist's
 checksum is `03-media/build/pyav/sdist.sha256`, not `versions.env`, whose every edit rebuilds the compiler image. It
-moves with `PYAV_VERSION`. A PyAV that does not build stops the media stage.
+moves with `PYAV_VERSION`. PyAV compiles with `-flto`, and lld links GCC's slim LTO objects into an empty module without an
+error, so the objects are fat. A PyAV that does not build, or whose module exports no init function, stops the media stage.
 
 ### onnxruntime-genai on riscv64 (GEN1, 2026-08-31)
 
