@@ -823,12 +823,17 @@
   "class": "workaround",
   "importance": "upstream makedef exits 0 with no exports, so an empty DLL can look successful",
   "status": {
-   "state": "not-filed",
-   "refs": [],
-   "note": "actual n9.1 script exits 0 with only EXPORTS for a real object with no matching symbol; master is byte-identical; local grep exits 1"
+   "state": "filed",
+   "refs": [
+    {
+     "ref": "url:https://code.ffmpeg.org/FFmpeg/FFmpeg/pulls/27520",
+     "upstream": "open"
+    }
+   ],
+   "note": "the fix makes `makedef` exit 1 on an empty list"
   },
-  "retired_by": "FFMPEG_VERSION at the first release whose makedef fails on an empty export list",
-  "next": "owner reports the empty-list exit status to FFmpeg; keep the grep gate until fixed",
+  "retired_by": "FFMPEG_VERSION at the first release with PR 27520",
+  "next": "wait for the review of PR 27520; keep the grep gate until the pin has it",
   "evidence": [
    "docs/upstream-windows-media-ffmpeg.md#wm47"
   ]

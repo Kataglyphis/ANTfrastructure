@@ -35,6 +35,15 @@
   image's pull had taken 471 s for a build of 20 s ([docs-site-structure.md](docs/docs-site-structure.md#a-pull-requests-markdown-site)).
 - A published site is still built in the image, and so is one with an API reference.
 
+## 2026-12-31 — FFmpeg gets the empty export list fix, and more patch records are corrected
+
+- WM47 is filed as [FFmpeg PR 27520](https://code.ffmpeg.org/FFmpeg/FFmpeg/pulls/27520): `makedef` fails when no symbol is
+  exported. Our grep gate stays until the pin has it.
+- WN28 to WN31 stay local: Hailo's code fails only under clang-cl, and Hailo plans no Windows on ARM64.
+- 33 waits for two open sccache pull requests on background writes. 176 is right on CPU and Vulkan with a current IREE, so it
+  needs a WebGPU build before it can be filed.
+- `upstreamable-patches.md` no longer lists LLVM 163, which is merged.
+
 ## 2026-12-31 — Five patch records follow their upstream
 
 - 178 is fixed upstream: Dawn made the functions behind Tint's tables `constexpr`. The patch stays until IREE takes that Dawn.

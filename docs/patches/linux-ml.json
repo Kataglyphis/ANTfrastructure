@@ -916,10 +916,10 @@
   "status": {
    "state": "not-filed",
    "refs": [],
-   "note": "found with the DEIM detector on 3.15.0; not retried on main"
+   "note": "3.16.0rc20261231 is right on CPU and Vulkan; WebGPU not retried"
   },
   "retired_by": "n/a: no upstream change yet",
-  "next": "reduce it to one softmax and a transpose, retry on main, then file it",
+  "next": "retry main with a WebGPU build, reduce it to one softmax and a transpose, then file it",
   "evidence": [
    "docs/upstream-patches-ml-evidence.md#172-to-178-iree-in-the-browser"
   ]
