@@ -164,6 +164,20 @@ function Install-TorchAppPython3Dll {
     }
 }
 
+# The chain wheels install without dependencies, so what iree-base-core requires comes from the base Python, at its pins.
+function Copy-TorchAppIreeRequirement {
+    param([Parameter(Mandatory)][string]$BaseSite, [Parameter(Mandatory)][string]$VenvSite, [Parameter(Mandatory)][string]$Store)
+    if (-not (Get-ChildItem -Path $Store -Filter 'iree_base_core-*.whl' -File)) { return }
+    foreach ($name in 'dacite', 'pluggy') {
+        # A version the app locked itself stays.
+        if (Test-Path (Join-Path $VenvSite $name)) { continue }
+        $found = @(Get-ChildItem -LiteralPath $BaseSite -Directory | Where-Object Name -Match "^$name(-[^-]+\.dist-info)?$")
+        if ($found.Count -ne 2) { throw "$BaseSite holds no complete $name, which iree-base-core requires" }
+        $found | Copy-Item -Destination $VenvSite -Recurse -Force
+        Write-Host "Staged $($found[-1].Name) into venv site-packages"
+    }
+}
+
 function Install-TorchAppEnvironment {
     Write-Host "=== torch app: clone $AppRef + uv sync (extras: ml-ai docs frontend $PytorchExtra test) ==="
     New-TorchAppCheckout -AppDir $AppDir -AppRef $AppRef
@@ -230,6 +244,7 @@ function Install-TorchAppEnvironment {
                 Write-Warning "$src not found -- venv will miss $staged"
             }
         }
+        Copy-TorchAppIreeRequirement -BaseSite $baseSite -VenvSite $venvSite -Store $WheelDir
         Install-TorchAppPython3Dll -VenvPython $venvPython
         Assert-TorchAppOrtChainOnly -Python $venvPython -Store $WheelDir
     } finally { Pop-Location }
@@ -282,6 +297,7 @@ import tvm
 print('tvm', tvm.__version__)
 import av
 print('pyav', av.__version__)
+import iree.core
 import iree.compiler
 import iree.runtime
 print('iree-compiler', getattr(iree.compiler, '__version__', 'n/a'))
