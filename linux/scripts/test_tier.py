@@ -41,7 +41,7 @@ def read_list(path: Path) -> tuple[list[str], list[str]]:
 def read_seconds(path: Path) -> dict[str, float]:
     """What the comment behind a listed test says it takes."""
     found: dict[str, float] = {}
-    for line in path.read_text(encoding="utf-8").splitlines():
+    for line in path.read_text(encoding="utf-8").splitlines() if path.is_file() else []:
         test, _, comment = line.partition("#")
         if test.split() and (seconds := SECONDS.match(comment.strip())):
             found[test.split()[-1]] = float(seconds[1])
@@ -61,6 +61,19 @@ def share_of(tests: list[str], seconds: dict[str, float], number: int, count: in
     for turn, place in enumerate(place for place, test in enumerate(tests, 1) if test not in seconds):
         shares[lightest_first[turn % count]].append(place)
     return sorted(shares[number - 1])
+
+
+def ctest_plan(seconds: dict[str, float], share: str | None) -> str:
+    """ctest's -I value for this share of the listing on stdin; without a share its CTestCostData.txt."""
+    if share is None:
+        return "".join(f"{test} 1 {cost:g}\n" for test, cost in seconds.items())
+    number, count = (int(word) for word in share.split("/"))
+    places = share_of([test["name"] for test in json.load(sys.stdin)["tests"]], seconds, number, count)
+    # Without a number ctest would run every test.
+    if not places:
+        raise ValueError(f"share {share} has no test")
+    # Start, end and stride 0: only the numbered tests.
+    return "0,0,0," + ",".join(map(str, places)) + "\n"
 
 
 def own_name(test: str) -> str:
@@ -134,18 +147,8 @@ def main() -> int:
             return 0
         if lost := unknown(root, [*nightly, *kept]):
             raise ValueError(f"{args.list.as_posix()} names tests that no source has: {', '.join(lost)}")
-        seconds = read_seconds(path) if path.is_file() else {}
-        if args.action == "costs":
-            for test, cost in seconds.items():
-                print(f"{test} 1 {cost:g}")
-        if args.action == "share":
-            number, count = (int(word) for word in args.share.split("/"))
-            places = share_of([test["name"] for test in json.load(sys.stdin)["tests"]], seconds, number, count)
-            # Without a number ctest would run every test.
-            if not places:
-                raise ValueError(f"share {args.share} has no test")
-            # Start, end and stride 0: only the numbered tests.
-            print("0,0,0," + ",".join(map(str, places)))
+        if args.action in ("share", "costs"):
+            sys.stdout.write(ctest_plan(read_seconds(path), getattr(args, "share", None)))
         if args.action == "skip" and tier == "quick":
             print(f"Quick tests: {len(nightly)} slow one(s) wait for the nightly run ({args.list.as_posix()})", file=sys.stderr)
             for argument in skip_arguments(args.runner, nightly):

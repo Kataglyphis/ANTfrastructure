@@ -42,8 +42,8 @@
  {
   "id": "tier.empty-share-fails",
   "target": "linux/scripts/test_tier.py",
-  "find": "            if not places:",
-  "replace": "            if False:",
+  "find": "    if not places:",
+  "replace": "    if False:",
   "test": "python3 linux/scripts/tests/test-test-tier.py",
   "why": "ctest without a number runs every test, so an empty share must say so"
  }
