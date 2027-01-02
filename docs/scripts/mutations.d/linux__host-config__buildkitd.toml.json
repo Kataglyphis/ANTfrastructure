@@ -1,0 +1,10 @@
+[
+ {
+  "id": "cross-build.buildkitd-limit-in-a-gcpolicy",
+  "target": "linux/host-config/buildkitd.toml",
+  "find": "  max-parallelism = 4\n\n  # Layer cache goes first, cachemounts only in the backstop; the gcpolicy overrides gckeepstorage. Reclaim with prune-safe.sh.\n  [[worker.oci.gcpolicy]]\n",
+  "replace": "  [[worker.oci.gcpolicy]]\n  max-parallelism = 4\n",
+  "test": "bash linux/scripts/tests/test-buildkitd-config.sh",
+  "why": "BuildKit ignored the limit there, ran every media branch at once and the host ran out of memory"
+ }
+]

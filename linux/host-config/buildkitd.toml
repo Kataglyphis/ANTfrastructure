@@ -9,6 +9,8 @@
   # The default GC evicts the multi-hour layers between runs.
   gc = true
   gckeepstorage = 500000000000
+  # Each ninja sizes its jobs as if alone, so unbounded parallel stages overcommit RAM. Above the gcpolicy blocks: a key below them belongs to the last one.
+  max-parallelism = 4
 
   # Layer cache goes first, cachemounts only in the backstop; the gcpolicy overrides gckeepstorage. Reclaim with prune-safe.sh.
   [[worker.oci.gcpolicy]]
@@ -19,6 +21,3 @@
     # Total backstop, the only pass that may touch cachemounts.
     all = true
     keepBytes = 500000000000
-
-  # Each ninja sizes its jobs as if alone, so unbounded parallel stages overcommit RAM.
-  max-parallelism = 4

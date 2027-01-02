@@ -174,8 +174,8 @@ retries; plus the 2026-08-19 amend: SHARED stages get divisor 1):**
 `cross_build_mem_divisor` now multiplies the arch count by
 `PAR_INTRA_STEP_BUDGET` (default 2 = assumed concurrent heavy steps per
 build; observed 2-4, and an effective ×5 held through the android×3 recovery
-run). 3-way parallel → divisor 6. Parallel-archs only; the sequential path
-(bounded by max-parallelism alone) is empirically fine and unchanged.
+run). 3-way parallel → divisor 6. Parallel-archs only; `max-parallelism` bounds the
+sequential path. Below the `gcpolicy` blocks BuildKit ignores it.
 
 **Field note 2026-09-19 (3-way media on the 60 GB host): the collapse is real
 and expensive.** The arm64 wheelhouse's IREE host build ran `ninja -j1` for ~6 h
