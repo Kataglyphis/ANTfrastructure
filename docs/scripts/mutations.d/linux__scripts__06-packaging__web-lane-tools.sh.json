@@ -106,8 +106,8 @@
  {
   "id": "rust.web-lane-stats-dumped",
   "target": "linux/scripts/06-packaging/web-lane-tools.sh",
-  "find": "  dump_compiler_cache_stats\n}",
-  "replace": "  return 0\n}",
+  "find": "then dump_compiler_cache_stats; fi\n}",
+  "replace": "then :; fi\n}",
   "test": "bash linux/scripts/tests/test-web-lane-tools.sh",
   "why": "a clipped step log keeps only what the producer prints; the stats are the measurement"
  },
@@ -350,5 +350,13 @@
   "replace": "  ceiling=\"\"",
   "test": "bash linux/scripts/tests/test-web-lane-tools.sh",
   "why": "the producer bounds GLIBC by its cross sysroot, so a binary above it is recorded failed instead of cached and shipped"
+ },
+ {
+  "id": "rust.web-lane-skip-asks-no-server",
+  "target": "linux/scripts/06-packaging/web-lane-tools.sh",
+  "find": "  if [ -z \"${reason}\" ]; then dump_compiler_cache_stats; fi",
+  "replace": "  dump_compiler_cache_stats",
+  "test": "bash linux/scripts/tests/test-web-lane-tools.sh",
+  "why": "the statistics call waited nine minutes in every image that skips these tools"
  }
 ]

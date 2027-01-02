@@ -50,6 +50,7 @@ for _evf in \
 done
 unset _evf
 
+# [MB per job]: an explicit MAX_JOBS, else the jobs this memory estimate allows, torch's own by default.
 _torch_select_max_jobs() {
     if [ -n "${MAX_JOBS:-}" ]; then
         printf '%s' "${MAX_JOBS}"
@@ -57,7 +58,9 @@ _torch_select_max_jobs() {
     fi
 
     # Torch's aten TUs peak ~4 GB per cc1plus, so use the heavy profile.
-    if declare -F compute_cpp_heavy_jobs >/dev/null 2>&1; then
+    if [ -n "${1:-}" ] && declare -F compute_jobs_with_mem_cap >/dev/null 2>&1; then
+        compute_jobs_with_mem_cap "" "$1"
+    elif declare -F compute_cpp_heavy_jobs >/dev/null 2>&1; then
         compute_cpp_heavy_jobs ""
     elif declare -F compute_jobs_with_mem_cap >/dev/null 2>&1; then
         compute_jobs_with_mem_cap "" 4096

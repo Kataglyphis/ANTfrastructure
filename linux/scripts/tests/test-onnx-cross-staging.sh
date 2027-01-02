@@ -55,10 +55,13 @@ for ready in yes no; do
     t_assert_eq "$(printf '<%s>\n' "${expected[@]}")" "$(printf '<%s>\n' "${args[@]}")"
   done
 done
+t_case 'GenAI compiles neither its tests nor its benchmark, native or cross'
+_base="$(export CMAKE_POLICY_VERSION_MINIMUM=3.5 GENAI_CONFIG=Release; eval "$(sed -n '/^GENAI_BASE_ARGS=($/,/^)$/p' "$repo/linux/scripts/03-media/build/onnxruntime/build/60-build-genai.sh")"; printf '%s ' "${GENAI_BASE_ARGS[@]}")"
+t_assert_contains "$_base" '--cmake_extra_defines CMAKE_POLICY_VERSION_MINIMUM=3.5 ENABLE_TESTS=OFF ENABLE_MODEL_BENCHMARK=OFF ' 'both defines sit behind --cmake_extra_defines'
 t_case 'GenAI cross options preserve suffix, wheel platform, and caller options after toolchain args'
 GENAI_CROSS_BUILD=true; GENAI_BASE_ARGS=('initial arg')
 genai_cross
-expected=('initial arg' "${core[@]}" ENABLE_TESTS=OFF ENABLE_MODEL_BENCHMARK=OFF "Rust_CARGO_TARGET=$CROSS_RUST_TARGET" "Python_EXECUTABLE=$HOST_PYTHON" "PYTHON_EXECUTABLE=$HOST_PYTHON" 'PYTHON_INCLUDE_DIR=/target include' PYBIND11_PYTHONLIBS_OVERWRITE=OFF 'PYTHON_MODULE_EXTENSION=.cpython-399-fixture-linux-gnu.so')
+expected=('initial arg' "${core[@]}" "Rust_CARGO_TARGET=$CROSS_RUST_TARGET" "Python_EXECUTABLE=$HOST_PYTHON" "PYTHON_EXECUTABLE=$HOST_PYTHON" 'PYTHON_INCLUDE_DIR=/target include' PYBIND11_PYTHONLIBS_OVERWRITE=OFF 'PYTHON_MODULE_EXTENSION=.cpython-399-fixture-linux-gnu.so')
 t_assert_eq "$(printf '<%s>\n' "${expected[@]}")" "$(printf '<%s>\n' "${GENAI_BASE_ARGS[@]}")"
 t_assert_eq .cpython-399-fixture-linux-gnu.so "$_GENAI_MODULE_EXT"
 t_assert_eq linux_fixture "$_PYTHON_HOST_PLATFORM"

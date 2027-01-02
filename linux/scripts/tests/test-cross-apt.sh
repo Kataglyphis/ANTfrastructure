@@ -70,6 +70,10 @@ exit 0
 FAKE
 chmod +x "${FAKE_BIN}/dpkg"
 
+# Fake mountpoint: only FAKE_MOUNT is one.
+printf '#!/usr/bin/env bash\n[ "${*: -1}" = "${FAKE_MOUNT:-}" ]\n' > "${FAKE_BIN}/mountpoint"
+chmod +x "${FAKE_BIN}/mountpoint"
+
 export PATH="${FAKE_BIN}:${PATH}"
 
 # _reset_fakes [mode] [absent-list] — wipe logs/state, script the next scenario.
@@ -123,6 +127,20 @@ t_assert_eq "install_target_packages: FAILED (caller decides if fatal) — missi
   "failure line must name exactly the absent package (and not libfoo-dev)"
 
 # It reads dpkg's Status, not files; unpacked counts because a foreign-arch postinst cannot run.
+t_case "apt keeps its parsed index only where the cache mount is"
+_reset_fakes ok
+FAKE_MOUNT=/var/cache/apt install_target_packages libfoo-dev >/dev/null 2>&1
+t_assert_eq "-o Dir::Cache::pkgcache=pkgcache.cross -o Dir::Cache::srcpkgcache=srcpkgcache.cross install -y --no-install-recommends libfoo-dev" \
+  "$(cat "${FAKE_LOG_DIR}/apt-get.log")" "docker-clean drops *.bin after each install, so the kept index has another name"
+_reset_fakes ok
+install_target_packages libfoo-dev >/dev/null 2>&1
+t_assert_eq "install -y --no-install-recommends libfoo-dev" "$(cat "${FAKE_LOG_DIR}/apt-get.log")" \
+  "without the mount the index would land in the image layer"
+
+t_case "every apt query in cross-apt.sh goes through the kept index"
+t_assert_eq "" "$(grep -nE '(^|[^_[:alnum:]])apt-(cache|get) (policy|madison|install)' "${TESTS_DIR}/../01-core/cross-apt.sh" | grep -v '_cross_apt apt-')" \
+  "a bare call re-parses every arch's lists"
+
 t_case "cross_package_status_present accepts usable dpkg Status values"
 _reset_fakes ok
 printf 'install ok installed'        > "${FAKE_STATE_DIR}/pkg-inst"

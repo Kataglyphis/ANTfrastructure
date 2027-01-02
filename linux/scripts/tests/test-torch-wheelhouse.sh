@@ -35,6 +35,10 @@ t_assert_eq heavy "$(compute_cpp_heavy_jobs '')"
 t_assert_eq heavy "$(_torch_select_max_jobs)"
 unset -f compute_cpp_heavy_jobs
 
+t_case "IREE takes its own estimate, and an explicit MAX_JOBS still wins"
+t_assert_eq generic--2500 "$(eval "$(grep '^iree_jobs=' "$WHEELHOUSE"); printf '%s' \"\$iree_jobs\"")"
+t_assert_eq 7 "$(MAX_JOBS=7; _torch_select_max_jobs 2500)"
+
 t_case "Torch falls back to the 4096 MB generic cap"
 t_assert_eq generic--4096 "$(compute_jobs_with_mem_cap '' 4096)"
 t_assert_eq generic--4096 "$(_torch_select_max_jobs)"

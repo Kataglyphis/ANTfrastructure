@@ -25,14 +25,19 @@ Describe 'Repair-WslDisk builds one fixed defrag command' {
 Describe 'Repair-WslDisk knows a rewrite that was cut short' {
     . (Get-ScriptFunctionDefinition -ScriptPath $script:repairScript -FunctionName @('Assert-VhdxReady'))
     function Assert-VhdxPath { param($Path) }
+    $script:moving = $false
+    function Test-FileMoveOpen { param($Path) $script:moving -and $Path -like '*.rewriting' }
     $script:readyDisk = Join-Path ([IO.Path]::GetTempPath()) "ready-$PID.vhdx"
 
     It 'lets only the modes that can finish it go on' {
         Assert-Throws { Assert-VhdxReady -Path $script:readyDisk -Mode Report } -MessagePattern 'Not found'
         [IO.File]::WriteAllText("$($script:readyDisk).rewriting", 'x')
         try {
-            foreach ($mode in 'Rewrite', 'Maintain') { Assert-VhdxReady -Path $script:readyDisk -Mode $mode }
+            foreach ($mode in 'Rewrite', 'Maintain', 'Renew') { Assert-VhdxReady -Path $script:readyDisk -Mode $mode }
             foreach ($mode in 'Report', 'Compact', 'Watch', 'Table') { Assert-Throws { Assert-VhdxReady -Path $script:readyDisk -Mode $mode } -MessagePattern 'cut short' }
+            $script:moving = $true
+            Assert-VhdxReady -Path $script:readyDisk -Mode Renew
+            foreach ($mode in 'Rewrite', 'Maintain', 'Report') { Assert-Throws { Assert-VhdxReady -Path $script:readyDisk -Mode $mode } -MessagePattern 'run -Renew again' }
         } finally { [IO.File]::Delete("$($script:readyDisk).rewriting") }
     }
 }
@@ -91,10 +96,12 @@ Describe 'Repair-WslDisk watches the list beside a build' {
     }
 
     It 'starts apart from the build that asked for it, and names its log' {
-        Set-Item -Path function:local:Start-Process -Value { param($FilePath, $WindowStyle, $WorkingDirectory, $RedirectStandardOutput, $RedirectStandardError, $ArgumentList) $script:started = $ArgumentList -join ' '; $script:log = $RedirectStandardOutput; $script:style = $WindowStyle }
+        Set-Item -Path function:local:Start-Process -Value { param($FilePath, $WindowStyle, $WorkingDirectory, $ArgumentList) $script:started = $ArgumentList -join ' '; $script:style = $WindowStyle }
         $logs = Join-Path ([IO.Path]::GetTempPath()) "wsl-watch-$PID"
-        try { $said = Start-DetachedWatch -ScriptPath '\\wsl.localhost\U\my hub\R.ps1' -Path 'C:\my wsl\ext4.vhdx' -LogDir $logs 6>&1 } finally { [IO.Directory]::Delete($logs) }
-        Assert-Match '-File "\\\\wsl.localhost\\U\\my hub\\R.ps1" -Watch -VhdxPath "C:\\my wsl\\ext4.vhdx"$' $script:started
+        try { $said = Start-DetachedWatch -ScriptPath '\\wsl.localhost\U\it''s my hub\R.ps1' -Path 'C:\my wsl\ext4.vhdx' -LogDir $logs 6>&1 } finally { [IO.Directory]::Delete($logs) }
+        # The fake takes no redirect parameter: with one, the child would hold a WSL caller's pipes until it ends.
+        Assert-Match "-Command `"& '\\\\wsl.localhost\\U\\it''s my hub\\R.ps1' -Watch -VhdxPath 'C:\\my wsl\\ext4.vhdx' \*> '(?<log>.+)'`"`$" $script:started
+        $script:log = [regex]::Match($script:started, "\*> '(?<log>.+)'").Groups['log'].Value
         Assert-Equal 'Hidden' $script:style
         Assert-True ("$said".EndsWith($script:log)) 'the caller learns where the log is'
     }
@@ -191,17 +198,22 @@ Describe 'Repair-WslDisk reads the installed task and its result' {
 }
 
 Describe 'Repair-WslDisk rewrites the disk under a name WSL cannot attach' {
-    . (Get-ScriptFunctionDefinition -ScriptPath $script:repairScript -FunctionName @('Stop-IdleWsl', 'Use-HeldDisk', 'Invoke-WslDiskRewrite', 'Move-ReleasedFile'))
+    . (Get-ScriptFunctionDefinition -ScriptPath $script:repairScript -FunctionName @('Stop-IdleWsl', 'Use-HeldDisk', 'Invoke-WslDiskRewrite', 'Invoke-WslDiskRenewal', 'Move-ReleasedFile'))
     $script:rewriteDisk = Join-Path ([IO.Path]::GetTempPath()) "rewrite-$PID.vhdx"
     function Reset-RewriteDisk {
         foreach ($name in $script:rewriteDisk, "$($script:rewriteDisk).rewriting") { [IO.File]::Delete($name) }
         [IO.File]::WriteAllText($script:rewriteDisk, 'data')
-        $script:steps = @(); $script:busy = $false; $script:open = $false; $script:percent = 40; $script:fail = ''
+        $script:steps = @(); $script:busy = $false; $script:open = $false; $script:moving = $false; $script:percent = 40; $script:fail = ''
     }
     function Test-WslBusy { $script:busy }
     function wsl.exe { $script:steps += "wsl $args"; $global:LASTEXITCODE = 0 }
     function Get-VhdxListPercent { param($Path) $script:percent }
     function Test-FileRegionOpen { param($Path) $script:open }
+    function Test-FileMoveOpen { param($Path) $script:moving }
+    function Restore-FileRegion { param($Path) $script:steps += "restore $(Split-Path $Path -Leaf)" }
+    function Move-FileToFresh { param($Path) $script:steps += "move $(Split-Path $Path -Leaf) $(Test-Path -LiteralPath $script:rewriteDisk)"; if ($script:fail) { throw $script:fail } }
+    function Compress-VhdxList { param($Path) $script:steps += "compact $(Split-Path $Path -Leaf)" }
+    function Show-VhdxList { param($Label, $Path) }
     function Invoke-FileRewrite {
         param($Path, $Enough, $Deadline)
         $script:steps += "rewrite $(Split-Path $Path -Leaf) $(Test-Path -LiteralPath $script:rewriteDisk)"
@@ -209,6 +221,14 @@ Describe 'Repair-WslDisk rewrites the disk under a name WSL cannot attach' {
         if ($script:fail) { throw $script:fail }
     }
     $script:heldLeaf = "$(Split-Path $script:rewriteDisk -Leaf).rewriting"
+
+    function Assert-WithheldAtPowerCut {
+        param([scriptblock]$Run, [string]$Advice)
+        $script:fail = 'power cut'
+        $said = & { try { & $Run } catch { "$_" } } 6>&1
+        Assert-Match "power cut.*$Advice|$Advice.*power cut" ($said -join ' ')
+        Assert-True (-not (Test-Path -LiteralPath $script:rewriteDisk)) 'WSL must not find a half written disk'
+    }
 
     It 'stops nothing while WSL is busy' {
         Reset-RewriteDisk; $script:busy = $true
@@ -240,15 +260,24 @@ Describe 'Repair-WslDisk rewrites the disk under a name WSL cannot attach' {
     }
 
     It 'keeps the disk out of reach while a region is open, and the next run goes on' {
-        Reset-RewriteDisk; $script:fail = 'power cut'; $script:open = $true
-        $said = & { try { Invoke-WslDiskRewrite -Path $script:rewriteDisk -TargetPercent 50 -BudgetMinutes 1 } catch { "$_" } } 6>&1
-        Assert-Match 'power cut' ($said -join ' ')
-        Assert-Match 'run -Rewrite again' ($said -join ' ')
-        Assert-True (-not (Test-Path -LiteralPath $script:rewriteDisk)) 'WSL must not find a half written disk'
+        Reset-RewriteDisk; $script:open = $true
+        Assert-WithheldAtPowerCut { Invoke-WslDiskRewrite -Path $script:rewriteDisk -TargetPercent 50 -BudgetMinutes 1 } -Advice 'run -Rewrite again'
         $script:fail = ''; $script:open = $false; $script:steps = @()
         Invoke-WslDiskRewrite -Path $script:rewriteDisk -TargetPercent 50 -BudgetMinutes 1
         Assert-Equal "rewrite $($script:heldLeaf) False" ($script:steps -join '|')
         Assert-True (Test-Path -LiteralPath $script:rewriteDisk)
+    }
+
+    It 'moves the disk under the held name, after a region that was left open, and compacts the new file' {
+        Reset-RewriteDisk
+        Invoke-WslDiskRenewal -Path $script:rewriteDisk
+        Assert-Equal "wsl --shutdown|restore $($script:heldLeaf)|move $($script:heldLeaf) False|compact $(Split-Path $script:rewriteDisk -Leaf)" ($script:steps -join '|')
+        Assert-Equal 'data' ([IO.File]::ReadAllText($script:rewriteDisk))
+    }
+
+    It 'keeps the disk out of reach while it lies in two files' {
+        Reset-RewriteDisk; $script:moving = $true
+        Assert-WithheldAtPowerCut { Invoke-WslDiskRenewal -Path $script:rewriteDisk } -Advice 'run -Renew again'
     }
 
     It 'fails when the list stays too full' {
@@ -272,6 +301,7 @@ Describe 'Repair-WslDisk rewrites the disk under a name WSL cannot attach' {
 Describe 'Repair-WslDisk -Maintain does everything that is due, in turn' {
     . (Get-ScriptFunctionDefinition -ScriptPath $script:repairScript -FunctionName @('Invoke-WslDiskMaintenance', 'Clear-FreedBlock', 'Repair-WslFilesystem', 'Get-VhdxVerdict'))
     $script:ListWarnPercent = 75
+    $script:ListFullPercent = 95
     $script:maintainDir = Join-Path ([IO.Path]::GetTempPath()) "wsl-maintain-$PID"
     function Use-HeldDisk { param($Path, $Body) & $Body "$Path.held" }
     function Repair-VhdxBlockTable { param($Path, $BackupPath) $script:steps += "table $(Split-Path $Path -Leaf)"; 1..$script:stale | Where-Object { $_ -le $script:stale -and $script:stale } }
@@ -299,6 +329,11 @@ Describe 'Repair-WslDisk -Maintain does everything that is due, in turn' {
         Invoke-TestMaintenance -Answer 3, 0, 0 -Percent 80 -Stale 2
         Assert-Equal "table a.vhdx.held|check|check --repair|wsl --shutdown|check|clear freed|rewrite 74|$trim" ($script:steps -join '|')
         Assert-Match 'Cleared 2 stale entries' "$script:said"
+    }
+
+    It 'rewrites a full list before it frees a block, which Windows would refuse' {
+        Invoke-TestMaintenance -Answer 0 -Percent 100
+        Assert-Equal "table a.vhdx.held|check|rewrite 74|clear freed|rewrite 74|$trim" ($script:steps -join '|')
     }
 
     It 'stops when the file system is worse than a safe repair, or was not checked at all' {

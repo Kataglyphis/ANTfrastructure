@@ -18,6 +18,8 @@ It does what is due, in this order, and refuses while a build or an image transf
    and `fstrim` did not help.
 4. Rewrite the piece list if it is over 75 %, then `fstrim`.
 
+From 95 % on, it rewrites the list before step 3 too: on a full list Windows refuses to free single blocks (error 665).
+
 It stops WSL, so ask other sessions first. The rest of this page explains the single steps.
 
 ## Writes fail while C: has room
@@ -47,7 +49,8 @@ pwsh -File windows\scripts\host\Repair-WslDisk.ps1 -Watch
 ```
 
 One watch runs at a time. Never kill it: an interrupted compaction can hang. While one hangs, the watch
-cannot shorten the list.
+cannot shorten the list. The watch writes its log itself: with a redirect from outside, the build that
+started it would wait for its end.
 
 If the list stays above 75 %, join pieces too. Install the task once from an elevated PowerShell 7. It
 can only run `defrag` on this one file:
@@ -79,9 +82,22 @@ hours. `queryOptimizeMetadata` counts one active compaction, and the list stays 
 **Cause.** Unknown. Only this one file is affected; other files compact at once. It was seen after a script
 ended `fsutil` by a timeout on a full list, so never put a timeout on it.
 
-Stopping WSL and closing the file did not end it. A restart of Windows should, but that is not tested.
+Stopping WSL and closing the file did not end it, and hours of waiting did not either.
 
-**Fix without a restart.** Rewrite the most scattered parts of the disk. It needs no elevation:
+**Fix.** Restart Windows, then run `-Compact`. That took the list from 70 % to 39 %. Check the PC's clock afterwards: it was
+an hour off once, and WSL follows it.
+
+**Fix without a restart.** Move the disk into a new file, which has no compaction that hangs:
+
+```powershell
+pwsh -File windows\scripts\host\Repair-WslDisk.ps1 -Renew      # stops WSL until it is done
+```
+
+It copies 10 GB at a time, proves the copy, notes it, and only then frees those 10 GB in the old file. So it needs room for
+one region and 5 GB more. After a crash, run `-Renew` again; until it is done, WSL cannot start. So far it ran on test files
+only, never on a real disk.
+
+**Shorten the list only.** Rewrite the most scattered parts of the disk. It needs no elevation:
 
 ```powershell
 pwsh -File windows\scripts\host\Repair-WslDisk.ps1 -Rewrite    # stops WSL; -TargetPercent 74, -BudgetMinutes 120

@@ -54,12 +54,12 @@ _iree_setup_compiler_cache() {
 
 # Fetch the pinned IREE tree into src_dir. Returns 1 on clone/submodule failure.
 _iree_fetch_source() {
-    # All submodules: the compiler ships the stablehlo and torch input dialects, not just TOSA/linalg.
+    # Top level only: torch-mlir nests a second LLVM, and IREE builds against its own.
     rm -rf "${src_dir}"
     if ! git clone --branch "${IREE_REF}" --depth 1 https://github.com/iree-org/iree.git "${src_dir}"; then
         warn "IREE clone ${IREE_REF} failed"; return 1
     fi
-    if ! ( cd "${src_dir}" && git submodule update --init --recursive --depth 1 ); then
+    if ! ( cd "${src_dir}" && git submodule update --init --depth 1 --jobs 8 ); then
         warn "IREE submodule init failed"; return 1
     fi
 }
@@ -161,7 +161,7 @@ _iree_build_host_stage() {
         # BuildKit collapses ninja's output, so the log tail is the only way to see the error.
         if ! env -u CC -u CXX -u CPP -u CFLAGS -u CXXFLAGS -u CPPFLAGS -u LDFLAGS \
                  -u AR -u RANLIB -u CMAKE_TOOLCHAIN_FILE -u CMAKE_ARGS \
-                cmake --build "${host_build}" --target install -- -j"${MAX_JOBS}" \
+                cmake --build "${host_build}" --target install -- -j"${iree_jobs:-${MAX_JOBS}}" \
                 > "${host_build}.log" 2>&1; then
             _iree_failure_log "IREE host build (IREE_BUILD_COMPILER=${host_compiler_mode}) failed" "IREE host" build "${host_build}.log" 80
             # No escalation: ON's graph is a superset of OFF's and would fail the same way hours later.
@@ -274,7 +274,7 @@ _iree_target_configure() {
 
 _iree_target_build() {
     local label="$1" warning="$2"
-    if cmake --build "${target_build}" -- -j"${MAX_JOBS}" > "${target_build}.log" 2>&1; then
+    if cmake --build "${target_build}" -- -j"${iree_jobs:-${MAX_JOBS}}" > "${target_build}.log" 2>&1; then
         return 0
     fi
     _iree_failure_log "${warning}" "${label}" build "${target_build}.log" 80
@@ -418,7 +418,7 @@ _iree_free_threaded_rebuild() {
     fi
     if ! cmake -S "${src_dir}" -B "${target_build}" "${py_args[@]}" \
             > "${target_build}.ft-cfg.log" 2>&1 \
-       || ! cmake --build "${target_build}" -- -j"${MAX_JOBS}" > "${target_build}.ft.log" 2>&1; then
+       || ! cmake --build "${target_build}" -- -j"${iree_jobs:-${MAX_JOBS}}" > "${target_build}.ft.log" 2>&1; then
         warn "IREE free-threaded rebuild failed"
         tail -n 80 "${target_build}.ft-cfg.log" "${target_build}.ft.log" 2>/dev/null
         return 1

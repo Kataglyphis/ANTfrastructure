@@ -198,5 +198,13 @@
   "replace": "",
   "test": "bash linux/scripts/tests/test-ort-run-path.sh",
   "why": "an empty licence dir gives a wheel without texts and a green build"
+ },
+ {
+  "id": "ort-chain.genai-no-tests-compiled",
+  "target": "linux/scripts/03-media/build/onnxruntime/build/60-build-genai.sh",
+  "find": "  ENABLE_TESTS=OFF\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-onnx-cross-staging.sh",
+  "why": "GenAI's own tests default to ON, so the native images compiled a test suite that nobody runs"
  }
 ]

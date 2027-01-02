@@ -242,6 +242,9 @@ GENAI_BASE_ARGS=(
   --no_telemetry
   --cmake_extra_defines
   "CMAKE_POLICY_VERSION_MINIMUM=${CMAKE_POLICY_VERSION_MINIMUM}"
+  # --skip_tests only skips the run: both default to ON, and no image ships either.
+  ENABLE_TESTS=OFF
+  ENABLE_MODEL_BENCHMARK=OFF
 )
 _genai_extensions_src="$(genai_extensions_src_dir)"
 [ -d "${_genai_extensions_src}/.git" ] || err "verified onnxruntime-extensions source missing at ${_genai_extensions_src}; run 20-fetch.sh first"
@@ -266,9 +269,6 @@ if [ "${GENAI_CROSS_BUILD}" = "true" ]; then
   _GENAI_MODULE_EXT=".cpython-${_genai_py_mm//./}-${CROSS_TARGET_TRIPLET}.so"
   append_onnx_cross_toolchain_args GENAI_BASE_ARGS
   GENAI_BASE_ARGS+=(
-    # A cross build cannot run tests or benchmarks, so it does not compile them.
-    ENABLE_TESTS=OFF
-    ENABLE_MODEL_BENCHMARK=OFF
     # See docs/gen1-riscv64-genai.md § Corrosion cross wiring, for reference
     "Rust_CARGO_TARGET=${CROSS_RUST_TARGET}"
     # pybind11's classic mode overwrites the predefined target include dir and suffix unless PYBIND11_PYTHONLIBS_OVERWRITE=OFF.

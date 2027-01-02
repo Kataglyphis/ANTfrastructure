@@ -313,6 +313,9 @@ t_assert_grep "${CALLS}" "-E RUNTIME_GATE_JOBS=3 -E RUNTIME_EARLY_GATES=0 "
 t_assert_grep "${CALLS}" "CROSS_NO_PUSH_FORCE=1 bash linux/scripts/family-run.sh --run --from-variant nvidia --no-push$"
 DRIVER="${W}/bin/starter" flow start-split -- --from-variant nvidia --split-arches
 t_assert_grep "${CALLS}" "family-run.sh --run --from-variant nvidia --split-arches$"
+t_assert_grep "${CALLS}" "-E CROSS_NO_LOCAL_CACHE_EXPORT=1 " "a small disk gets no second copy of a stage"
+DRIVER="${W}/bin/starter" flow start-split-export CROSS_NO_LOCAL_CACHE_EXPORT= -- --from-variant nvidia --split-arches
+t_assert_grep "${CALLS}" "-E CROSS_NO_LOCAL_CACHE_EXPORT= " "an empty value turns the export on again"
 # Every name in the one list, so an add-on cannot be asked for and silently left out.
 _switches=()
 while read -r _addon; do _switches+=("CROSS_${_addon^^}_IMAGE=1"); done < <(grep -v '^#' "${TESTS_DIR}/../01-core/addon-images.txt")

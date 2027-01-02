@@ -104,4 +104,38 @@ t_assert_ok bash -c 'set -euo pipefail
   CGROUP_ROOT="${d}" _cgroup_mem_remaining_mb >/dev/null
   rm -rf "${d}"'
 
+# _toolchain_jobs <script> <variable>: that build's jobs on a 32-core host with 38 GB, from its own default.
+_toolchain_jobs() {
+  local mb
+  mb="$(sed -n "s/^ *: \"\${$2:=\([0-9]*\)}\"\$/\1/p" "${TESTS_DIR}/../02-toolchain/$1")"
+  (
+    detect_available_cores() { printf '32'; }
+    _usable_mem_mb() { printf '38000'; }
+    mem_capped_jobs "${mb}" 32
+  )
+}
+
+t_case "GCC and LLVM use a 32-core host with 38 GB"
+t_assert_eq "31" "$(_toolchain_jobs build-gcc.sh GCC_BUILD_MB_PER_JOB)" \
+  "2500 MB per job left half of the cores idle: 14 compilers together used 9.1 GB"
+t_assert_eq "19" "$(_toolchain_jobs llvm-cross.sh LLVM_CROSS_MB_PER_JOB)" \
+  "3500 MB per job gave 9 compilers; Clang's largest files need 1.75 GB each"
+
+# <JOBS>: the job count a bare `cmake --build` reads after the ONNX Runtime steps' detect_jobs.
+_ort_cmake_level() {
+  (
+    eval "$(t_fn_src "${TESTS_DIR}/../03-media/build/onnxruntime/build/lib/common.sh" detect_jobs)"
+    info() { :; }
+    compute_jobs_with_mem_cap() { printf '7'; }
+    unset CMAKE_BUILD_PARALLEL_LEVEL
+    export JOBS="$1"
+    detect_jobs
+    printenv CMAKE_BUILD_PARALLEL_LEVEL
+  )
+}
+
+t_case "the ONNX Runtime steps hand their job count to a bare cmake --build"
+t_assert_eq "6" "$(_ort_cmake_level 6)" "GenAI announced 6 jobs and compiled one file at a time"
+t_assert_eq "7" "$(_ort_cmake_level '')" "a computed count must reach cmake too"
+
 t_summary

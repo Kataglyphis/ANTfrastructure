@@ -562,7 +562,8 @@ wlt_produce() {
   done
   if [ -n "${reason}" ]; then echo "NOTE: web-lane producer: ${target} ${status}: ${reason}"; fi
   echo "OK: web-lane producer: manifests for ${target} in ${out}/${triple}"
-  dump_compiler_cache_stats
+  # Nothing compiled started no cache server, and asking without one waits nine minutes for an answer.
+  if [ -z "${reason}" ]; then dump_compiler_cache_stats; fi
 }
 
 if [ "${BASH_SOURCE[0]}" = "$0" ]; then

@@ -294,5 +294,13 @@
   "replace": "",
   "test": "bash linux/scripts/tests/test-reconcile-local-wheels.sh",
   "why": "--no-deps leaves iree-base-core without the two packages it needs"
+ },
+ {
+  "id": "wheels.pygobject-names-its-compiler",
+  "target": "linux/scripts/03-media/runtime/assemble-torch-app.sh",
+  "find": "  CC=\"${CC:-cc}\" CXX=\"${CXX:-c++}\" uv pip install PyGObject",
+  "replace": "  uv pip install PyGObject",
+  "test": "bash linux/scripts/tests/test-app-venv-frontend.sh",
+  "why": "Meson would start sccache on its own, and the step waits 134 s for a server that does not run"
  }
 ]

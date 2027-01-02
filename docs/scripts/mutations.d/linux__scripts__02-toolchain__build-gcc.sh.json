@@ -270,5 +270,21 @@
   "replace": "notice_status[1]",
   "test": "bash linux/scripts/tests/test-gcc-runtime-notices.sh",
   "why": "The text comparator's EOF failure cannot replace the archive reader's original raw failure status."
+ },
+ {
+  "id": "cross-build.gcc-key-by-https-first",
+  "target": "linux/scripts/02-toolchain/build-gcc.sh",
+  "find": " 2>/dev/null | gpg --batch --import 2>/dev/null || \\\n",
+  "replace": " 2>/dev/null | false || \\\n",
+  "test": "bash linux/scripts/tests/test-gcc-tarball-verification.sh",
+  "why": "gpg's own first keyserver contact stalls the compiler stage for over two minutes"
+ },
+ {
+  "id": "cross-build.gcc-jobs-use-the-host",
+  "target": "linux/scripts/02-toolchain/build-gcc.sh",
+  "find": ": \"${GCC_BUILD_MB_PER_JOB:=1200}\"",
+  "replace": ": \"${GCC_BUILD_MB_PER_JOB:=2500}\"",
+  "test": "bash linux/scripts/tests/test-parallelism.sh",
+  "why": "the old estimate built GCC on half of the cores"
  }
 ]

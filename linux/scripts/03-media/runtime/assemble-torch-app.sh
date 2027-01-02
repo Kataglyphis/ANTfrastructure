@@ -572,6 +572,15 @@ ensure_target_binutils() {
   export CXXFLAGS="${CXXFLAGS:+${CXXFLAGS} }-B/usr/bin/${triplet}-"
 }
 
+# Meson puts sccache before a compiler nobody named, and its missing server costs 134 s in BuildKit.
+install_pygobject() {
+  if python3 -c 'import gi; print(gi.__version__)' 2>/dev/null; then
+    echo "PyGObject already installed (system package), skipping pip install"
+    return 0
+  fi
+  CC="${CC:-cc}" CXX="${CXX:-c++}" uv pip install PyGObject
+}
+
 install_project_environment() {
   ensure_target_binutils
   activate_project_environment
@@ -603,11 +612,7 @@ install_project_environment() {
     uv_uninstall_pip_opencv
   fi
 
-  if python3 -c 'import gi; print(gi.__version__)' 2>/dev/null; then
-    echo "PyGObject already installed (system package), skipping pip install"
-  else
-    uv pip install PyGObject
-  fi
+  install_pygobject
 
   ensure_project_package_installed
   assert_ort_chain_only

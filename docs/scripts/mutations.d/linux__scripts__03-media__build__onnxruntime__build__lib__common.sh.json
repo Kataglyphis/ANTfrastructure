@@ -454,5 +454,13 @@
   "replace": "  :\n",
   "test": "bash linux/scripts/tests/test-onnx-native-licenses.sh",
   "why": "a run path the rewrite missed must fail the media build, not the runtime smoke after packaging"
+ },
+ {
+  "id": "cross-build.ort-jobs-reach-cmake",
+  "target": "linux/scripts/03-media/build/onnxruntime/build/lib/common.sh",
+  "find": "  export JOBS CMAKE_BUILD_PARALLEL_LEVEL=\"${JOBS}\"",
+  "replace": "  export JOBS",
+  "test": "bash linux/scripts/tests/test-parallelism.sh",
+  "why": "GenAI's build.py calls cmake --build without a job count, so make compiled one file at a time"
  }
 ]

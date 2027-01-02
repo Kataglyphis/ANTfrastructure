@@ -50,7 +50,7 @@ Environment (used as defaults when CLI args are omitted):
   SYSROOT                   Sysroot for cross builds
   NATIVE_SYSTEM_HEADER_DIR  Native system header dir for cross builds
   JOBS                      Parallel jobs
-  GCC_BUILD_MB_PER_JOB      Memory cap per job for parallel build (default: 2500)
+  GCC_BUILD_MB_PER_JOB      Memory cap per job for parallel build (default: 1200)
   GCC_TARBALL_CACHE_DIR     Optional dir to reuse/store the release tarball
                             across builds (verification still runs each time;
                             unset = always download, unchanged behavior)
@@ -186,7 +186,7 @@ if [[ -n "${JOBS+x}" ]]; then
 fi
 
 # CPU quota + optional RAM cap (if core helper exists).
-: "${GCC_BUILD_MB_PER_JOB:=2500}"
+: "${GCC_BUILD_MB_PER_JOB:=1200}"
 if command -v compute_jobs_with_mem_cap >/dev/null 2>&1; then
   JOBS="$(compute_jobs_with_mem_cap "${JOBS_REQUESTED}" "${GCC_BUILD_MB_PER_JOB}")"
 else
@@ -346,6 +346,8 @@ verify_gcc_gpg_signature() {
   for key in ${keys}; do
     gpg --list-keys "${key}" >/dev/null 2>&1 && continue
     echo "Importing GCC release signing key ${key}..."
+    # gpg's own first key server contact waits two minutes: docs/family-run.md#waits-that-look-like-work
+    curl -fsS --proto '=https' --max-time 20 "https://keyserver.ubuntu.com/pks/lookup?op=get&options=mr&search=0x${key}" 2>/dev/null | gpg --batch --import 2>/dev/null || \
     gpg --batch --keyserver hkps://keyserver.ubuntu.com --recv-keys "${key}" 2>/dev/null || \
     gpg --batch --keyserver hkps://keys.openpgp.org --recv-keys "${key}" 2>/dev/null || \
     echo "WARNING: could not import GCC release signing key ${key} from any keyserver." >&2

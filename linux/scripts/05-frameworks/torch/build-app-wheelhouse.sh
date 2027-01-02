@@ -14,6 +14,9 @@ resolve_torch_source_refs
 : "${PYTORCH_HOST_INDEX_URL:=https://download.pytorch.org/whl/cpu}"
 : "${DEFAULT_PYPI_INDEX_URL:=https://pypi.org/simple}"
 
+# Before MAX_JOBS, which would override it: IREE's compilers need far less than torch's. docs/family-run.md#waits-that-look-like-work
+iree_jobs="$(_torch_select_max_jobs 2500)"
+export iree_jobs
 MAX_JOBS="$(_torch_select_max_jobs)"
 
 BUILD_PYTHON=""

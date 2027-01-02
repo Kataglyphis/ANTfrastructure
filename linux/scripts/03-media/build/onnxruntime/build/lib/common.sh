@@ -211,14 +211,9 @@ validate_build_type() {
 }
 
 detect_jobs() {
-  if [ -n "${JOBS:-}" ]; then
-    export JOBS
-    info "Using JOBS=${JOBS}"
-    return 0
-  fi
-
-  JOBS="$(compute_jobs_with_mem_cap "" 2000)"
-  export JOBS
+  [ -n "${JOBS:-}" ] || JOBS="$(compute_jobs_with_mem_cap "" 2000)"
+  # GenAI's build.py runs `cmake --build` without a job count, and make then compiles one file at a time.
+  export JOBS CMAKE_BUILD_PARALLEL_LEVEL="${JOBS}"
   info "Using JOBS=${JOBS}"
 }
 

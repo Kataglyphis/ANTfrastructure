@@ -54,6 +54,9 @@ Use `--split-arches` when `--disk-check` refuses a variant's arches together.
   everything up to the SDK stay.
 - The package and wrapper builds pack their layers as zstd on every core, so the upload has nothing left to convert.
 - Retry one arch with `--upload <v>.<arch>`.
+- It writes no [local stage export](build-cache-tiers.md#1-the-tiers), because BuildKit's store holds the steps already. On a
+  WSL disk one media export made 350,000 pieces in 35 minutes, and the [full piece list](wsl-disk-repair.md) ended the
+  build. `CROSS_NO_LOCAL_CACHE_EXPORT=` (empty) turns the export on again.
 
 ## Starting an arch by hand
 
@@ -62,3 +65,18 @@ lives until its own upload ends, so the next one cannot start. Then the complete
 index.
 
 Set `CROSS_RUNTIME_DEFER_PUBLISH=1` instead. The chain ends after its gates, and the upload runs on its own.
+
+## Waits that look like work
+
+Each of these once cost minutes in every run, with an idle CPU. Look for the next one in the stage's
+`resources-*.csv`: a long step with a mean CPU below 10 %.
+
+| Wait | Cause | What the chain does |
+|---|---|---|
+| Each target package takes about a minute to install | Ubuntu's image turns apt's parsed index off (`docker-clean`), so every query parses the lists of all arches | `cross-apt.sh` calls apt through `_cross_apt`, which keeps the index on the `/var/cache/apt` mount. Without that mount it changes nothing, so no layer holds an index |
+| The compiler stage stops at `Importing GCC release signing key` | gpg's own first contact with a key server waits over two minutes | `build-gcc.sh` fetches the key over plain HTTPS; gpg's fetch is the fallback. The accepted fingerprints decide, not the source |
+| GCC compiles on half of the cores | The cap reserved 2500 MB per job; 14 compilers together used 9.1 GB, the system included | `GCC_BUILD_MB_PER_JOB` is 1200; the [compile governor](build-parallelism-memory-tuning.md#the-compile-governor) still admits by free memory |
+| LLVM compiles with 9 jobs | The cap reserved 3500 MB per job; the largest files need 1.75 GB each | `LLVM_CROSS_MB_PER_JOB` is 2000, which gives 19 jobs on a host with 38 GB free |
+| ONNX Runtime GenAI announces its jobs and compiles one file at a time | Its `build.py` calls `cmake --build` without a job count, and make then uses one | `detect_jobs` also exports `CMAKE_BUILD_PARALLEL_LEVEL`, which a bare `cmake --build` reads |
+| IREE compiles with 9 jobs for three hours | It took torch's estimate of 4096 MB per job; its compilers average 1.3 GB at most, and the largest needs 4.8 GB | `build-app-wheelhouse.sh` counts 2500 MB per job for IREE; the compile governor holds the rest |
+| The chain waits two minutes for the [disk watch](wsl-disk-repair.md) | A log redirect hands the caller's pipes to the detached process | The watch writes its log itself |

@@ -270,5 +270,21 @@
   "replace": "",
   "test": "bash linux/scripts/tests/test-cross-apt.sh",
   "why": "an apt update on every pin costs a full index fetch per target install"
+ },
+ {
+  "id": "cross-build.apt-keeps-index",
+  "target": "linux/scripts/01-core/cross-apt.sh",
+  "find": "  if mountpoint -q /var/cache/apt 2>/dev/null; then",
+  "replace": "  if false; then",
+  "test": "bash linux/scripts/tests/test-cross-apt.sh",
+  "why": "every query re-parses the lists of all arches, near a minute per package"
+ },
+ {
+  "id": "cross-build.apt-index-only-on-mount",
+  "target": "linux/scripts/01-core/cross-apt.sh",
+  "find": "  if mountpoint -q /var/cache/apt 2>/dev/null; then",
+  "replace": "  if true; then",
+  "test": "bash linux/scripts/tests/test-cross-apt.sh",
+  "why": "a RUN without the cache mount would keep the index in its layer"
  }
 ]
