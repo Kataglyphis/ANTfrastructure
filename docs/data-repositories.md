@@ -86,16 +86,16 @@ Payload copies made from dirty or replaced files fail instead. Ignored build out
 
 The tag must match `<name>-v[1-9][0-9]*`. Its item name must be a safe family name.
 The metadata name must match it. An asset's integer `version` must equal `N`, and booleans do not count.
-A detector has no metadata `version`. A GenAI model's integer `release` must equal `N`. So must that of an embedding model.
-Any other model `release`, when present, must also be an integer equal to `N`.
+A detector has no metadata `version`. Every other model needs an integer `release` equal to `N`. A detector's `release`, when present, must equal it too.
 
 | Item | Exact files besides `SHA256SUMS` |
 | --- | --- |
 | Detector | `spec.file`, `upstream.checkpoint.file`, `<name>.LICENSE`, `<name>.NOTICE`, `<name>.model.json`, `<name>.contract.tar.gz` |
 | GenAI | `spec.file`, `<name>.LICENSE`, `<name>.NOTICE`, `<name>.model.json`, `<name>.contract.tar.gz`, `<package>_<release>_all.deb`, `<package>-<release>-x86_64.flatpak`, `<package>-<release>-aarch64.flatpak` |
-| Embedding | `spec.file`, `<name>.LICENSE`, `<name>.NOTICE`, `<name>.model.json`, `<name>.contract.tar.gz` |
+| Embedding, text recognition | `spec.file`, `<name>.LICENSE`, `<name>.NOTICE`, `<name>.model.json`, `<name>.contract.tar.gz` |
 | Asset | `<name>.tar.xz`, `<name>.asset.json` |
 
+An embedding model and a model that reads scans ship as their archive alone.
 GenAI package names come from `package.name` and `release`. Its transformed outputs gain no invented metadata hash.
 A detector checkpoint must independently match `upstream.checkpoint.sha256`.
 An asset archive must independently match `asset.json`'s `sha256`.

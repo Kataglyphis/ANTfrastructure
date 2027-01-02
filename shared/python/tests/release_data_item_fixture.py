@@ -192,8 +192,8 @@ class Fixture:
             spec["kind"] = "text-generation"
             spec["release"] = self.version
             spec["package"] = {"name": "disposable-model"}
-        elif self.variant == "embedding":
-            spec["kind"] = "text-embedding"
+        elif self.variant in ("embedding", "recognition"):
+            spec["kind"] = f"text-{self.variant}"
             spec["release"] = self.version
         write_json(self.spec_path, spec)
         contract = archive_bytes(contract_entries(), "gz")
