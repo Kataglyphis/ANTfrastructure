@@ -203,6 +203,24 @@ env 'CARGO_BIN_EXE_burn-demos=/t/burn-demos' PATH="${_SLC_DIR}/envbin:${PATH}" \
 t_assert_contains "$(cat "${_SLC_DIR}/sccache.env" 2>/dev/null)" "CARGO_BIN_EXE_burn-demos=/t/burn-demos" \
   "an integration test of a hyphenated binary loses its path when the launcher drops the variable"
 
+# The CARGO_* names of sccache's environment in a rustc call of cargo's, under <shell>.
+_cargo_names_seen() {
+  mkdir -p "${_SLC_DIR}/envbin"
+  printf '#!/usr/bin/env bash\nenv > "%s/sccache.env"\n' "${_SLC_DIR}" > "${_SLC_DIR}/envbin/sccache"
+  chmod +x "${_SLC_DIR}/envbin/sccache"
+  KATAGLYPHIS_COMPILE_GOVERNOR=off env -i HOME="${HOME}" TMPDIR="${TMPDIR:-/tmp}" PATH="${_SLC_DIR}/envbin:${PATH}" \
+    CARGO_C_VERSION=0.10.29 CARGO_AUDIT_LINUX_X86_64_SHA256=4f01 "${@:2}" \
+    CARGO_PKG_VERSION=1.2.3 CARGO_PKG_RUST_VERSION=1.101 CARGO_TERM_COLOR=always \
+    "$1" "${LAUNCH}" "${_SLC_DIR}/compiler" lib.rs >/dev/null 2>&1 9>&-
+  sed -n 's/^\(CARGO_[A-Z0-9_]*\)=.*/\1/p' "${_SLC_DIR}/sccache.env" | LC_ALL=C sort | paste -sd' '
+}
+t_case "a tool pin of versions.env stays out of a Rust object's key, and cargo's own variables reach rustc"
+for _shell in sh bash; do
+  t_assert_eq "CARGO_PKG_NAME CARGO_PKG_RUST_VERSION CARGO_PKG_VERSION CARGO_TERM_COLOR" \
+    "$(_cargo_names_seen "${_shell}" CARGO_PKG_NAME=demo)" "under ${_shell}"
+done
+t_assert_contains "$(_cargo_names_seen bash)" "CARGO_C_VERSION" "a C++ compile is hashed without them, so it pays for no search"
+
 # <env...>: one launch under ${LAUNCH_SH} (dash by default) with a fresh record and no inherited fd 9; prints the rc. docs/build-cache-tiers.md#disabled-caching-and-the-error-log
 LAUNCH_SH='sh'
 _launch_env() {

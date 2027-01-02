@@ -66,10 +66,16 @@ t_assert_contains "$(t_fn_src "${LIB}" sccache_s3_endpoint_reachable)" 'for try 
 
 t_case "the TCP probe tells a listening port from a closed one"
 t_listen_tcp
-port="${T_PORT}"
-t_assert_ok bash -c 'source "$1"; sccache_s3_endpoint_reachable "http://127.0.0.1:$2/"' _ "${LIB}" "${port}"
+t_assert_ok bash -c 'source "$1"; sccache_s3_endpoint_reachable "http://127.0.0.1:$2/"' _ "${LIB}" "${T_PORT}"
 kill "${T_LISTENER}" 2>/dev/null; wait "${T_LISTENER}" 2>/dev/null
-t_assert_fails bash -c 'source "$1"; sccache_s3_endpoint_reachable "http://127.0.0.1:$2"' _ "${LIB}" "${port}"
+# Bound but never listening: it refuses, and no suite beside this one takes the port, as one took the killed listener's (2027-01-02).
+python3 -c 'import socket,time; s=socket.socket(); s.bind(("127.0.0.1",0)); print(s.getsockname()[1], flush=True); time.sleep(30)' > "${WORK}/port" &
+T_LISTENER=$!
+for _ in $(seq 1 50); do [ ! -s "${WORK}/port" ] || break; sleep 0.1; done
+T_PORT="$(cat "${WORK}/port")"
+t_assert_ok test -n "${T_PORT}"
+t_assert_fails bash -c 'source "$1"; sccache_s3_endpoint_reachable "http://127.0.0.1:$2"' _ "${LIB}" "${T_PORT}"
+kill "${T_LISTENER}" 2>/dev/null; wait "${T_LISTENER}" 2>/dev/null
 
 # _drain_out <socket>: the real drain on this case's state, with its output and rc=<status>.
 _drain_out() {

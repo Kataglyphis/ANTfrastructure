@@ -150,5 +150,21 @@
   "replace": "\"${CTEST_JOBS}\" ]]",
   "test": "bash linux/scripts/tests/test-lib-ctest-run.sh",
   "why": "a caller's own --parallel would be followed by a second number"
+ },
+ {
+  "id": "lib.ctest-run-share-keeps-the-filters",
+  "target": "linux/scripts/lib/ctest-run.sh",
+  "find": "  [[ -z \"${CTEST_EXCLUDE}\" ]] || list_cmd+=(-E \"${CTEST_EXCLUDE}\")\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-lib-ctest-run.sh",
+  "why": "ctest's -I counts the tests its filters leave; numbers from an unfiltered listing run other tests, and some never"
+ },
+ {
+  "id": "lib.ctest-run-share-applied",
+  "target": "linux/scripts/lib/ctest-run.sh",
+  "find": "  CTEST_CMD+=(-I \"${numbers}\")",
+  "replace": "  :",
+  "test": "bash linux/scripts/tests/test-lib-ctest-run.sh",
+  "why": "a share that runs every test is green and twice as slow"
  }
 ]

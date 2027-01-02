@@ -2,6 +2,8 @@
 # Sourced core (no shell options), apart from cmake-build.sh: CI builds once, tests many trees. docs/shared-script-libraries.md#ctest-runsh--run-a-cmake-projects-test-suite-in-a-container
 [ -n "${_CTEST_RUN_SH_LOADED:-}" ] && return 0
 _CTEST_RUN_SH_LOADED=1
+# Absolute: the run enters the build tree.
+_CTEST_RUN_LIB_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
 # shellcheck source=./log-bootstrap.sh
 source "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/log-bootstrap.sh"
@@ -30,6 +32,7 @@ ${CTEST_RUN_USAGE_INTRO:-Runs the ctest suite of a CMake project.} Options:
   --ctest-exclude REGEX    value for ctest -E (default: ${CTEST_RUN_DEFAULT_EXCLUDE:-<none>})
   TEST_TIER=quick          leaves out the slow tests of scripts/nightly-tests.txt (docs/quick-and-full-tests.md)
   --jobs N|auto            tests at a time; auto takes what cores and free memory allow (env: CTEST_JOBS, default: ${CTEST_RUN_DEFAULT_JOBS:-one})
+  --share K/N              only share K of N; the shares take equally long by the seconds in scripts/nightly-tests.txt (env: CTEST_SHARE)
   --timeout SECONDS        per-test limit, ctest --timeout; 0 sets none (default: ${CTEST_RUN_DEFAULT_TIMEOUT:-1500})
   --fail-on-skipped REGEX  fail when a test whose name matches REGEX is skipped; Disabled never counts (env: CTEST_FAIL_ON_SKIPPED)
   --fail-on-log-pattern REGEX  fail when a test's output has a line matching REGEX, naming the test (env: CTEST_FAIL_ON_LOG_PATTERN)
@@ -72,6 +75,7 @@ ctest_run_parse_args() {
     [--build-type]=BUILD_TYPE
     [--ctest-exclude]=CTEST_EXCLUDE
     [--jobs]=CTEST_JOBS
+    [--share]=CTEST_SHARE
     [--timeout]=CTEST_TIMEOUT
     [--fail-on-skipped]=CTEST_FAIL_ON_SKIPPED
     [--fail-on-log-pattern]=CTEST_FAIL_ON_LOG_PATTERN
@@ -93,6 +97,9 @@ ctest_run_parse_args() {
   : "${CTEST_RUN_DEFAULT_JOBS:=}"
   CTEST_JOBS="${CTEST_JOBS:-${CTEST_RUN_DEFAULT_JOBS}}"
   [[ "${CTEST_JOBS}" =~ ^(auto|[1-9][0-9]*)?$ ]] || err "--jobs needs a whole number or auto, got: ${CTEST_JOBS}"
+  CTEST_SHARE="${CTEST_SHARE:-}"
+  [[ -z "${CTEST_SHARE}" || ( "${CTEST_SHARE}" =~ ^([1-9][0-9]*)/([1-9][0-9]*)$ && "${BASH_REMATCH[1]}" -le "${BASH_REMATCH[2]}" ) ]] \
+    || err "--share needs K/N with K from 1 to N, got: ${CTEST_SHARE}"
   CTEST_FAIL_ON_SKIPPED="${CTEST_FAIL_ON_SKIPPED:-}"
   local _regex_rc=0
   _ctest_run_matches "" "${CTEST_FAIL_ON_SKIPPED}" || _regex_rc=$?
@@ -146,6 +153,34 @@ ctest_run_build_command() {
   fi
 
   CTEST_CMD+=("${CTEST_RUN_PASSTHROUGH[@]:+${CTEST_RUN_PASSTHROUGH[@]}}")
+}
+
+# <repository> <action...>: the repository's list of slow tests, read from inside the build tree.
+_ctest_run_tier() {
+  local root="$1"
+  shift
+  python3 -I "${_CTEST_RUN_LIB_DIR}/../test_tier.py" --root "${root}" "$@"
+}
+
+# <repository>: adds -I for CTEST_SHARE. ctest numbers only the tests its filters leave, so the listing filters alike.
+_ctest_run_take_share() {
+  [[ -n "${CTEST_SHARE:-}" ]] || return 0
+  [[ " ${CTEST_RUN_PASSTHROUGH[*]:-} " != *" -I"* ]] || err "--share picks the tests by number, and so does the -I after --"
+  local listing numbers
+  local -a list_cmd=(ctest -C "${BUILD_TYPE}")
+  [[ -z "${CTEST_EXCLUDE}" ]] || list_cmd+=(-E "${CTEST_EXCLUDE}")
+  list_cmd+=("${CTEST_RUN_PASSTHROUGH[@]:+${CTEST_RUN_PASSTHROUGH[@]}}" --show-only=json-v1)
+  listing="$("${list_cmd[@]}")" || err "--share: ctest could not list the tests"
+  numbers="$(_ctest_run_tier "$1" share "${CTEST_SHARE}" <<< "${listing}")" || err "--share ${CTEST_SHARE} failed, see above"
+  CTEST_CMD+=(-I "${numbers}")
+}
+
+# <repository>: a fresh build tree knows no test's time, and a slow test that starts last is waited for alone.
+_ctest_run_seed_costs() {
+  local file=Testing/Temporary/CTestCostData.txt costs
+  [[ -n "${CTEST_JOBS}" && ! -e "${file}" ]] || return 0
+  costs="$(_ctest_run_tier "$1" costs)" || err "The list of slow tests cannot be read, see above"
+  [[ -z "${costs}" ]] || { mkdir -p "${file%/*}" && printf '%s\n---\n' "${costs}" > "${file}"; }
 }
 
 # Prints "<ran|skipped|disabled> TAB <reason> TAB <name>" per test of ctest's JUnit report.
@@ -250,6 +285,7 @@ _ctest_run_junit_report() {
 }
 
 ctest_run_execute() {
+  local repository="${PWD}"
   if [[ -n "${BUILD_DIR}" ]]; then
     info "Changing to build directory: ${BUILD_DIR}"
     # Checked explicitly: no set -e here, and a failed cd would run the suite in the wrong directory.
@@ -258,6 +294,8 @@ ctest_run_execute() {
   fi
 
   ctest_run_build_command
+  _ctest_run_take_share "${repository}"
+  _ctest_run_seed_costs "${repository}"
   _ctest_run_gates_prepare
 
   local rc=0
