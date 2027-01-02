@@ -4,7 +4,8 @@ description: >-
   the next run restores it. Call it with `if: always()` so a red build still
   saves what it compiled. Before saving it deletes this key's older entries on
   this ref, so each key holds one entry and the repository stays under its
-  cache quota (the caller needs `permissions: actions: write`).
+  cache quota (the caller needs `permissions: actions: write`). A cancelled job
+  saves and deletes nothing.
 
 inputs:
   key:
@@ -12,8 +13,8 @@ inputs:
     required: true
   enabled:
     description: >-
-      `auto` saves on pushes and scheduled runs on the default branch only.
-      Pull requests, dispatches and pushes to other branches (a release push to `main`)
+      `auto` saves on pushes, scheduled runs and dispatches on the default branch only.
+      Pull requests and every other branch (a release push to `main`)
       restore the default branch's entry without spending cache quota: the
       deletion before a save works per branch, so a second branch would hold
       a second generation of every key. `true` always saves, `false` never.
@@ -50,11 +51,12 @@ runs:
         SAVE_ENABLED: ${{ inputs.enabled }}
         EVENT_NAME: ${{ github.event_name }}
         DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+        JOB_STATUS: ${{ job.status }}
         SAVE_PATH: ${{ inputs.path != '' && inputs.path || format('{0}/compiler-cache', runner.temp) }}
       run: |
         set -euo pipefail
         on_default=false
-        if [[ ( "${EVENT_NAME}" == push || "${EVENT_NAME}" == schedule ) && -n "${DEFAULT_BRANCH}" && "${GITHUB_REF}" == "refs/heads/${DEFAULT_BRANCH}" ]]; then
+        if [[ ( "${EVENT_NAME}" == push || "${EVENT_NAME}" == schedule || "${EVENT_NAME}" == workflow_dispatch ) && -n "${DEFAULT_BRANCH}" && "${GITHUB_REF}" == "refs/heads/${DEFAULT_BRANCH}" ]]; then
           on_default=true
         fi
         case "${SAVE_ENABLED}" in
@@ -63,6 +65,11 @@ runs:
           auto) saved="${on_default}" ;;
           *) echo "::error::enabled must be auto, true or false, not '${SAVE_ENABLED}'"; exit 1 ;;
         esac
+        # A cancelled step's container builds on, so the files change under the save: it fails after the old entry is gone.
+        if [[ "${JOB_STATUS}" == cancelled && "${saved}" == true ]]; then
+          echo "::notice::this job was cancelled; the stored compiler cache stays as it is"
+          saved=false
+        fi
         echo "saved=${saved}" >> "${GITHUB_OUTPUT}"
         echo "path=${SAVE_PATH}" >> "${GITHUB_OUTPUT}"
 

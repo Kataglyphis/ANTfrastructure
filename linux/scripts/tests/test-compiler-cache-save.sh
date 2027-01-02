@@ -11,11 +11,11 @@ ACTION="${TESTS_DIR}/../../../.github/actions/compiler-cache-save/action.yml"
 awk '/^    - name: Decide$/ { step = 1 } step && /^      run: \|$/ { body = 1; next }
   body && /^    - name:/ { exit } body { sub(/^        /, ""); print }' "${ACTION}" > "${_work}/decide.sh"
 declare out rc
-# <event> <ref> [<enabled>]: Decide on the default branch develop; out, rc and the output file hold what it did.
+# <event> <ref> [<enabled> [<job status>]]: Decide on the default branch develop; out, rc and the output file hold what it did.
 _run_decide() {
   : > "${_work}/output"
   out="$(SAVE_ENABLED="${3:-auto}" EVENT_NAME="$1" GITHUB_REF="$2" DEFAULT_BRANCH=develop SAVE_PATH=/c \
-    GITHUB_OUTPUT="${_work}/output" bash "${_work}/decide.sh" 2>&1)"
+    JOB_STATUS="${4:-success}" GITHUB_OUTPUT="${_work}/output" bash "${_work}/decide.sh" 2>&1)"
   rc=$?
 }
 # The saved= value Decide writes.
@@ -24,13 +24,14 @@ _decide() { _run_decide "$@"; sed -n 's/^saved=//p' "${_work}/output"; }
 t_case "the run block was found"
 t_assert_contains "$(cat "${_work}/decide.sh")" "on_default=false"
 
-t_case "auto saves a push and a scheduled run on the default branch"
+t_case "auto saves a push, a scheduled run and a dispatch on the default branch"
 t_assert_eq true "$(_decide push refs/heads/develop)"
 t_assert_eq true "$(_decide schedule refs/heads/develop)"
+t_assert_eq true "$(_decide workflow_dispatch refs/heads/develop)"
 
-t_case "auto never saves a pull request, a dispatch or another branch"
+t_case "auto never saves a pull request or another branch"
 t_assert_eq false "$(_decide pull_request refs/pull/1/merge)"
-t_assert_eq false "$(_decide workflow_dispatch refs/heads/develop)"
+t_assert_eq false "$(_decide workflow_dispatch refs/heads/feat/x)"
 t_assert_eq false "$(_decide push refs/heads/main)"
 t_assert_eq false "$(_decide schedule refs/heads/main)"
 
@@ -41,7 +42,15 @@ _run_decide push refs/heads/develop maybe
 t_assert_eq 1 "${rc}"
 t_assert_contains "${out}" "enabled must be auto, true or false"
 
-t_case "container-ci-windows.yml saves on the same events as auto"
+t_case "a cancelled job keeps the stored entry, a failed one saves what it compiled"
+t_assert_eq false "$(_decide push refs/heads/develop auto cancelled)"
+t_assert_eq false "$(_decide push refs/heads/develop true cancelled)"
+_run_decide push refs/heads/develop auto cancelled
+t_assert_contains "${out}" "the stored compiler cache stays"
+t_assert_eq true "$(_decide push refs/heads/develop auto failure)"
+t_assert_contains "$(cat "${ACTION}")" 'JOB_STATUS: ${{ job.status }}'
+
+t_case "container-ci-windows.yml saves pushes and scheduled runs; a dispatch's caller would not prune"
 lane="${ACTION%/actions/*}/workflows/container-ci-windows.yml"
 windows="$(sed -n '/- name: Pack the compiler cache$/,/uses:/p' "${lane}")"
 t_assert_contains "${windows}" "&& (github.event_name == 'push' || github.event_name == 'schedule')"

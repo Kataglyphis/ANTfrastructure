@@ -6,5 +6,13 @@
   "replace": "",
   "test": "bash linux/scripts/tests/test-compiler-cache-save.sh",
   "why": "without develop pushes only the nightly run saves the default branch's cache"
+ },
+ {
+  "id": "actions.compiler-cache-save-cancelled",
+  "target": ".github/actions/compiler-cache-save/action.yml",
+  "find": "\"${JOB_STATUS}\" == cancelled && ",
+  "replace": "\"${JOB_STATUS}\" == never && ",
+  "test": "bash linux/scripts/tests/test-compiler-cache-save.sh",
+  "why": "a cancelled run deleted the only entry and then failed to save its own, so every later run compiled cold"
  }
 ]

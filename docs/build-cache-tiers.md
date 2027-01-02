@@ -1897,12 +1897,11 @@ per-run key and restore takes the newest. Since 2026-09-29, `compiler-cache-save
 also deletes the key's entries from older runs on the same ref before it saves, so
 each key holds one entry.
 
-Before that, superseded entries stayed until GitHub evicted them.
-Its eviction removes the least recently used entry of the whole repository, not of
+GitHub's own eviction removes the least recently used entry of the whole repository, not of
 the key. BeschleunigerBallett reached 11.2 GB and OxidANT 12.4 GB. Ballett's TSan
 job then restored nothing: its only entry had been evicted, while two stale x64
-duplicates, read more recently, survived. A scheduled clean-up job would come too
-late for this, because GitHub evicts at the moment a save passes the quota.
+duplicates, read more recently, survived. A scheduled clean-up comes too
+late: GitHub evicts when a save passes the quota.
 
 The saving job needs `actions: write`. A cache is stored
 [as one stream](ci-compiler-cache-pack.md) where that is clearly smaller.
@@ -1911,11 +1910,12 @@ lanes, plus one entry being saved, fits inside the quota:
 - one key per preset that is worth it;
 - each capped with the `env` input (sccache keeps its most recent entries under the cap).
 
-`enabled: auto` saves on pushes and scheduled runs on the default branch only (since 2026-09-29). The
+`enabled: auto` saves on pushes, scheduled runs and dispatches on the default branch only. The
 deletion works per branch, so a release push to `main` would otherwise have stored a
-second generation of every key: about 7.3 GB more in BeschleunigerBallett. Every other
-branch, and every pull request and dispatch, restores the default branch's entry, which
-GitHub lets any branch read.
+second generation of every key: about 7.3 GB more in BeschleunigerBallett. Every other run restores the default branch's entry, which GitHub lets any branch read.
+
+A cancelled job saves nothing and keeps the old entry. Its container builds on, so
+a save would fail on changing files.
 
 **Windows container lanes** take `container-ci-windows.yml`'s `compiler-cache-key`
 input (2026-09-29). An `SCCACHE_DIR` on a mounted volume stored nothing on the dev host

@@ -57,6 +57,8 @@ revision_entries = common.revision_entries
 validate_flat_name = common.validate_flat_name
 validate_names = common.validate_names
 
+# These models ship as their archive alone.
+ARCHIVE_KINDS = ("text-embedding", "text-recognition")
 NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]*\Z")
 TAG = re.compile(r"(?P<name>[A-Za-z0-9][A-Za-z0-9._-]*)-v(?P<version>[1-9][0-9]*)\Z")
 SHA256 = re.compile(r"[0-9a-f]{64}\Z")
@@ -183,16 +185,16 @@ def checked_head(root: Path, revision: str) -> None:
 
 def _model_variant(spec: dict[str, Any], version: int) -> str:
     if "version" in spec:
-        raise ReleaseError("model.json uses no version field; a language or embedding model uses release")
+        raise ReleaseError("model.json uses no version field; every kind but a detector uses release")
     kind = spec.get("kind", "detection")
-    if kind not in ("detection", "text-generation", "text-embedding"):
+    if kind not in ("detection", "text-generation", *ARCHIVE_KINDS):
         raise ReleaseError(f"unsupported model kind: {kind!r}")
     if "release" in spec and _integer(spec["release"], "release") != version:
         raise ReleaseError("model release does not equal the tag version")
     if kind != "detection" and "release" not in spec:
         raise ReleaseError(f"a {kind} model needs an integer release equal to the tag version")
-    if kind == "text-embedding":
-        return "embedding"
+    if kind in ARCHIVE_KINDS:
+        return "archive"
     if kind == "text-generation":
         package = spec.get("package")
         if not isinstance(package, dict):
