@@ -1026,8 +1026,8 @@ pin. So the package's `runtime_artifact` context, the wheel stores and both imag
 `org.kataglyphis.parent-digest` label name the same image. Under `ARTIFACT_CONTEXT_ROOT`,
 `runtime_android_pin` never falls back to the registry. An unset pin, a tag, or a digest the
 layout does not hold fails the arch before its package build. A `--no-push` run without a
-layout fails the runtime stage: a resume, or `CROSS_LOCAL_CONTEXT_HANDOFF=0`. A pushing chain is
-unchanged. It threads the pins it captured, and without one resolves the published tag.
+layout fails the runtime stage: a resume, or `CROSS_LOCAL_CONTEXT_HANDOFF=0`. A pushing chain
+threads the pins it captured, and without one resolves the published tag ([a family run](stage-uploads.md#the-runtime-stage)).
 
 **How to pick one.**
 

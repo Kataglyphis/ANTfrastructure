@@ -43,10 +43,11 @@ run_nerdctl_build() { shift; { printf "BUILD-BEGIN\n"; printf "%s\n" "$@"; print
 cross_stage_assemble_runtime_helper_args() { local -n _h=$1; _h=(--image x); }
 _chain_runtime_lane_disk_gate() { :; }
 stage_uploads_finish() { printf "UPLOADS-DRAINED\n" >> "${BLOG}"; return "${DRAIN_RC:-0}"; }
+stage_uploads_runtime_reads_layouts() { [ "${READS_LAYOUTS:-0}" = 1 ]; }
 _chain_disk_watch_start() { :; }
 _chain_disk_watch_stop() { :; }
 _chain_status_emit() { printf "STATUS %s %s\n" "$1" "$2" >> "${BLOG}"; }
-run() { printf "RUN %s\n" "$*" >> "${BLOG}"; { env | grep -E "^(RUNTIME_ANDROID_PIN_|ARTIFACT_CONTEXT_)" || true; } | sort | sed "s/^/LANE-ENV /" >> "${BLOG}"; }
+run() { printf "RUN %s\n" "$*" >> "${BLOG}"; { env | grep -E "^(RUNTIME_ANDROID_PIN_|ARTIFACT_CONTEXT_|RUNTIME_WHEELS_SOURCE=)" || true; } | sort | sed "s/^/LANE-ENV /" >> "${BLOG}"; }
 nerdctl() { printf "NERDCTL %s\n" "$*" >> "${BLOG}"; }'
 
 _W="$(mktemp -d)"
@@ -62,17 +63,18 @@ _layout() {  # <arch> <index.json>: the layout cross_stage_context_dir writes fo
 _one() { printf '{"schemaVersion":2,"manifests":[{"mediaType":"x","digest":"%s","size":1}]}' "$1"; }
 _fresh() { rm -rf "${_W}/flow" "${WORK}"; : > "${BLOG}"; : > "${NLOG}"; }
 _blog() { cat "${BLOG}"; }
+_fresh_both() { _fresh; _layout amd64 "$(_one "${_D1}")"; _layout arm64 "$(_one "${_D3}")"; }
 _STAGE='run_runtime_stage; echo "STAGE-RC=$?"'
 
 t_case "0bdd398: a --no-push chain hands the runtime lane this run's android digest, never the published one"
-_fresh; _layout amd64 "$(_one "${_D1}")"; _layout arm64 "$(_one "${_D3}")"
+_fresh_both
 _out="$(CROSS_NO_PUSH=1 CROSS_CONTEXT_WORKDIR="${_W}/flow" IMAGE_REPO=repo _run "${_STAGE}")"
 t_assert_contains "${_out}" "STAGE-RC=0"
 t_assert_contains "$(_blog)" "LANE-ENV RUNTIME_ANDROID_PIN_amd64=repo@${_D1}" "amd64's pin is its layout's digest"
 t_assert_contains "$(_blog)" "LANE-ENV RUNTIME_ANDROID_PIN_arm64=repo@${_D3}" "each arch gets its own layout's digest"
 t_assert_contains "$(_blog)" "LANE-ENV ARTIFACT_CONTEXT_ROOT=${_W}/flow/android" "beside the layout the package reads"
 t_assert_eq "" "$(grep -E "^REGISTRY|${_PUB}" "${BLOG}" || true)" "the registry is never asked"
-_fresh; _layout amd64 "$(_one "${_D1}")"; _layout arm64 "$(_one "${_D3}")"
+_fresh_both
 _out="$(CROSS_NO_PUSH=1 CROSS_CONTEXT_WORKDIR="${_W}/flow" RUNTIME_ANDROID_PIN_amd64="repo@${_PUB}" _run "${_STAGE}")"
 t_assert_contains "$(_blog)" "LANE-ENV RUNTIME_ANDROID_PIN_amd64=repo@${_D1}" "an inherited published pin is replaced by this run's"
 
@@ -151,6 +153,15 @@ _out="$(DRAIN_RC=1 IMAGE_REPO=repo _run "${_STAGE}")"
 t_assert_contains "${_out}" "STAGE-RC=1"
 t_assert_contains "$(_blog)" "STATUS runtime failed"
 t_assert_eq "" "$(grep '^RUN ' "${BLOG}" || true)" "no lane without its android in the registry"
+
+t_case "a family build packages from its own layout during the upload, wheels included"
+_fresh_both
+_out="$(READS_LAYOUTS=1 CROSS_CONTEXT_WORKDIR="${_W}/flow" RUNTIME_ANDROID_PIN_amd64="repo@${_D1}" IMAGE_REPO=repo _run "${_STAGE}")"
+t_assert_contains "${_out}" "STAGE-RC=0"
+t_assert_eq "" "$(grep '^UPLOADS' "${BLOG}" || true)" "the lane does not wait; main waits for the uploads before it reports success"
+for _want in "ARTIFACT_CONTEXT_ROOT=${_W}/flow/android" ARTIFACT_CONTEXT_MODE=oci "RUNTIME_ANDROID_PIN_amd64=repo@${_D1}" RUNTIME_WHEELS_SOURCE=export; do
+  t_assert_contains "$(_blog)" "LANE-ENV ${_want}"
+done
 
 rm -rf "${_W}" "${_BIN}" "${ROOTFS}"
 t_summary

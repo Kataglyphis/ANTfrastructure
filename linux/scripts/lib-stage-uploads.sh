@@ -115,6 +115,23 @@ stage_upload_push() {
   cross_handoff_uploaded "${name}"
 }
 
+# 0 when the runtime lane can package from this run's android layouts during their upload. docs/stage-uploads.md#the-runtime-stage
+stage_uploads_runtime_reads_layouts() {
+  local arch var pin
+  stage_uploads_on || return 1
+  # The family's upload job publishes only after this chain succeeded, its stage uploads included.
+  [ "${CROSS_RUNTIME_DEFER_PUBLISH:-0}" = 1 ] || return 1
+  [ "${RUNTIME_WHEELS_SOURCE:-auto}" != image ] || return 1
+  for arch in $(arch_list_to_words "${TARGET_ARCHES}"); do
+    # The package names an arch's flutter image by registry digest.
+    if cross_stage_applies flutter "${arch}"; then return 1; fi
+    var="$(runtime_android_pin_varname "${arch}")"
+    pin="${!var:-}"
+    [ -n "${pin}" ] && [ "$(oci_layout_digests "${CROSS_CONTEXT_WORKDIR}/android-${arch}")" = "${pin##*@}" ] || return 1
+  done
+  return 0
+}
+
 # [exit]: waits for every queued upload, then drops the layouts. Idempotent.
 stage_uploads_finish() {
   local rc=0
