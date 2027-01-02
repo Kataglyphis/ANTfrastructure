@@ -263,6 +263,68 @@ _slang_compile_spirv_post() {
   "$validator" --target-env vulkan1.3 "$out_file"
 }
 
+# <callback>: commands that run at once, one a core at 1000 MB each. PARALLEL_JOBS counts C++ compilers, not these.
+_slang_compile_window_open() {
+  # shellcheck source=../01-core/parallelism.sh
+  source "$(dirname "${BASH_SOURCE[0]}")/../01-core/parallelism.sh"
+  _SLANG_WINDOW_SIZE="${SLANG_COMPILE_JOBS:-$(PARALLEL_JOBS='' mem_capped_jobs 1000)}"
+  _SLANG_WINDOW_DONE="$1"
+  _SLANG_WINDOW_PIDS=()
+  _SLANG_WINDOW_LABELS=()
+  _SLANG_WINDOW_NEXT=0
+  _SLANG_WINDOW_LOGS="$(mktemp -d "${TMPDIR:-/tmp}/slang-compile.XXXXXX")"
+}
+
+# <label> <command...>: starts it once the window has room. Its output waits, so the log keeps the manifest's order.
+_slang_compile_window_start() {
+  local label="$1" index="${#_SLANG_WINDOW_PIDS[@]}"
+  shift
+  while ((index - _SLANG_WINDOW_NEXT >= _SLANG_WINDOW_SIZE)); do _slang_compile_window_take; done
+  "$@" > "${_SLANG_WINDOW_LOGS}/${index}" 2>&1 < /dev/null &
+  _SLANG_WINDOW_PIDS+=("$!")
+  _SLANG_WINDOW_LABELS+=("${label}")
+}
+
+# Waits for the oldest command, prints its output and hands <label> <status> to the callback.
+_slang_compile_window_take() {
+  local index="${_SLANG_WINDOW_NEXT}" rc=0
+  _SLANG_WINDOW_NEXT=$((index + 1))
+  wait "${_SLANG_WINDOW_PIDS[index]}" || rc=$?
+  cat "${_SLANG_WINDOW_LOGS}/${index}"
+  "${_SLANG_WINDOW_DONE}" "${_SLANG_WINDOW_LABELS[index]}" "${rc}"
+}
+
+_slang_compile_window_close() {
+  while ((_SLANG_WINDOW_NEXT < ${#_SLANG_WINDOW_PIDS[@]})); do _slang_compile_window_take; done
+  rm -rf "${_SLANG_WINDOW_LOGS}"
+}
+
+# <slangc> <file> <source> <entry> <stage> <target> <output> <invariant>: 1 slangc failed, 2 the Invariant pass failed.
+_slang_compile_one_target() {
+  local slangc="$1" file="$2" src_path="$3" entry_name="$4" stage="$5" target="$6" out_file="$7" invariant_position="$8"
+  info "Compiling ${file} (${entry_name} / ${stage}) -> ${target}"
+  if ! "$slangc" -target "$target" -stage "$stage" -entry "$entry_name" \
+       "${SLANG_COMPILE_INCLUDE_ARGS[@]}" -o "$out_file" "$src_path"; then
+    warn "slangc failed: ${file} ${entry_name} -> ${target}"
+    return 1
+  fi
+  if [[ "$target" == "spirv" && -n "$invariant_position" ]] && ! _slang_compile_spirv_post "$slangc" "$out_file"; then
+    warn "Invariant Position pass failed: ${out_file}"
+    # Removed, so the next run's staleness check compiles it again instead of keeping a bad module.
+    rm -f "$out_file"
+    return 2
+  fi
+}
+
+# The window's callback for slang_compile_targets, whose failed_entries it fills.
+_slang_compile_target_done() {
+  case "$2" in
+    0) SLANG_COMPILE_COMPILED_COUNT=$((SLANG_COMPILE_COMPILED_COUNT + 1)) ;;
+    2) failed_entries+=("$1, Invariant Position)") ;;
+    *) failed_entries+=("$1)") ;;
+  esac
+}
+
 # Per-entry-point compilation. Returns 0 to keep set -e in force; a missing source counts as a failure.
 slang_compile_targets() {
   local slangc="$1" newest_source="$2"
@@ -271,6 +333,7 @@ slang_compile_targets() {
 
   local invariant_position
   invariant_position="$(slang_compile_manifest_query invariant_position | tr -d '\r')"
+  _slang_compile_window_open _slang_compile_target_done
 
   local file entry_name stage targets
   while IFS='|' read -r file entry_name stage targets; do
@@ -311,21 +374,11 @@ slang_compile_targets() {
       fi
       if [[ $needs_compile -eq 0 ]]; then continue; fi
 
-      info "Compiling ${file} (${entry_name} / ${stage}) -> ${target}"
-      if ! "$slangc" -target "$target" -stage "$stage" -entry "$entry_name" \
-           "${SLANG_COMPILE_INCLUDE_ARGS[@]}" -o "$out_file" "$src_path"; then
-        warn "slangc failed: ${file} ${entry_name} -> ${target}"
-        failed_entries+=("${src_path} (${entry_name} -> ${target})")
-      elif [[ "$target" == "spirv" && -n "$invariant_position" ]] && ! _slang_compile_spirv_post "$slangc" "$out_file"; then
-        warn "Invariant Position pass failed: ${out_file}"
-        # Removed, so the next run's staleness check compiles it again instead of keeping a bad module.
-        rm -f "$out_file"
-        failed_entries+=("${src_path} (${entry_name} -> ${target}, Invariant Position)")
-      else
-        SLANG_COMPILE_COMPILED_COUNT=$((SLANG_COMPILE_COMPILED_COUNT + 1))
-      fi
+      _slang_compile_window_start "${src_path} (${entry_name} -> ${target}" \
+        _slang_compile_one_target "$slangc" "$file" "$src_path" "$entry_name" "$stage" "$target" "$out_file" "$invariant_position"
     done
   done < <(slang_compile_manifest_query rows | tr -d '\r')
+  _slang_compile_window_close
 
   SLANG_COMPILE_FAILED_ENTRIES=("${failed_entries[@]+"${failed_entries[@]}"}")
   return 0
@@ -381,6 +434,16 @@ _slang_emit_one_wgsl() {
   cp "$tmp_out" "${dst_dir}/${out_name}"
 }
 
+# The window's callback for slang_compile_combined_wgsl: <source>|<output name> and _slang_emit_one_wgsl's outcome.
+_slang_compile_emit_done() {
+  case "$2" in
+    0) SLANG_COMPILE_WGSL_EMITTED_COUNT=$((SLANG_COMPILE_WGSL_EMITTED_COUNT + 1)) ;;
+    2) wgsl_invalid+=("${1#*|}") ;;
+    3) ;;
+    *) wgsl_failed+=("${1%%|*}") ;;
+  esac
+}
+
 # Returns 0 like slang_compile_targets; slang_compile_main reports invalid emits last, then exits 1.
 slang_compile_combined_wgsl() {
   local slangc="$1"
@@ -400,16 +463,13 @@ slang_compile_combined_wgsl() {
     echo "[WARN] checked-in Rust-crate WGSL is left untouched. See docs/slang-shader-compilation.md." >&2
   fi
 
-  local src_file out_name dst_rel rc
+  local src_file out_name dst_rel
+  _slang_compile_window_open _slang_compile_emit_done
   while [[ $wgsl_emit_enabled -eq 1 ]] && IFS='|' read -r src_file out_name dst_rel; do
-    rc=0
-    _slang_emit_one_wgsl "$slangc" "$src_file" "$out_name" "$dst_rel" "$slangc_version" || rc=$?
-    case "$rc" in
-      0) SLANG_COMPILE_WGSL_EMITTED_COUNT=$((SLANG_COMPILE_WGSL_EMITTED_COUNT + 1)) ;;
-      1) wgsl_failed+=("$src_file") ;;
-      2) wgsl_invalid+=("$out_name") ;;
-    esac
+    _slang_compile_window_start "${src_file}|${out_name}" \
+      _slang_emit_one_wgsl "$slangc" "$src_file" "$out_name" "$dst_rel" "$slangc_version"
   done < <(slang_compile_manifest_query wgsl_map | tr -d '\r')
+  _slang_compile_window_close
 
   if [[ ${#wgsl_failed[@]} -gt 0 ]]; then
     echo "[WARN] Combined WGSL emit failed for ${#wgsl_failed[@]} file(s):"

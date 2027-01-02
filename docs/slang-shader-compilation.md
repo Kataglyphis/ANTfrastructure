@@ -44,6 +44,7 @@ it cannot change the caller's shell options; wrappers run under
 | `SLANG_COMPILE_COMBINED_OUTPUT_DIR` | staging dir for the combined WGSL emit, before validation and copy | `<source root>/build` |
 | `SLANG_COMPILE_DEST_ROOT` | root the manifest's `wgslMap` `dst` paths resolve against, i.e. the consuming repo root | `$PWD` |
 | `SLANG_COMPILE_EXTRA_SOURCE_ROOTS` | Bash array of additional pinned source trees, searched after the primary root | empty array |
+| `SLANG_COMPILE_JOBS` | how many `slangc` run at once, on Linux | one a core, 1 GB each |
 
 The PowerShell twin accepts `-AdditionalSourceRoots [string[]]`. Both drivers
 resolve each logical source against the roots in order, add their subdirectories

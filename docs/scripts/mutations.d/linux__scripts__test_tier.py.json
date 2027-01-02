@@ -30,5 +30,21 @@
   "replace": "            words = words[1:]",
   "test": "python3 linux/scripts/tests/test-test-tier.py",
   "why": "a test that must stay in the quick tier would leave it"
+ },
+ {
+  "id": "tier.shares-balance-by-time",
+  "target": "linux/scripts/test_tier.py",
+  "find": "        load[lightest] += seconds[tests[place - 1]]",
+  "replace": "        load[lightest] += 0",
+  "test": "python3 linux/scripts/tests/test-test-tier.py",
+  "why": "without the sum every slow test lands in the first share, and a pull request waits for that one"
+ },
+ {
+  "id": "tier.empty-share-fails",
+  "target": "linux/scripts/test_tier.py",
+  "find": "            if not places:",
+  "replace": "            if False:",
+  "test": "python3 linux/scripts/tests/test-test-tier.py",
+  "why": "ctest without a number runs every test, so an empty share must say so"
  }
 ]

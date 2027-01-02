@@ -18,34 +18,34 @@
  {
   "id": "lib.slang-invariant-rejected-module-fails",
   "target": "linux/scripts/lib/slang-compile.sh",
-  "find": "      elif [[ \"$target\" == \"spirv\" && -n \"$invariant_position\" ]] && ! _slang_compile_spirv_post \"$slangc\" \"$out_file\"; then",
-  "replace": "      elif [[ \"$target\" == \"spirv\" && -n \"$invariant_position\" ]] && ! _slang_compile_spirv_post \"$slangc\" \"$out_file\" && false; then",
+  "find": "  if [[ \"$target\" == \"spirv\" && -n \"$invariant_position\" ]] && ! _slang_compile_spirv_post \"$slangc\" \"$out_file\"; then",
+  "replace": "  if [[ \"$target\" == \"spirv\" && -n \"$invariant_position\" ]] && ! _slang_compile_spirv_post \"$slangc\" \"$out_file\" && false; then",
   "test": "bash linux/scripts/tests/test-slang-compile.sh",
   "why": "a patched module spirv-val rejects must fail the run; a green run with an invalid module is a device-creation crash later"
  },
  {
   "id": "lib.slang-invalid-emit-is-fatal",
   "target": "linux/scripts/lib/slang-compile.sh",
-  "find": "      2) wgsl_invalid+=(\"$out_name\") ;;",
-  "replace": "      2) : ;;",
+  "find": "    2) wgsl_invalid+=(\"${1#*|}\") ;;",
+  "replace": "    2) : ;;",
   "test": "bash linux/scripts/tests/test-slang-compile.sh",
   "why": "outcome 2 is what makes slang_compile_main exit 1; dropping it turns a toolchain regression into a silent green run"
  },
  {
   "id": "lib.slang-emit-failure-reported",
   "target": "linux/scripts/lib/slang-compile.sh",
-  "find": "      1) wgsl_failed+=(\"$src_file\") ;;",
-  "replace": "      1) : ;;",
+  "find": "    *) wgsl_failed+=(\"${1%%|*}\") ;;",
+  "replace": "    *) : ;;",
   "test": "bash linux/scripts/tests/test-slang-compile.sh",
   "why": "a slangc that failed must be named in the summary, or a shader silently stops being regenerated"
  },
  {
   "id": "lib.slang-outcome-survives-errexit",
   "target": "linux/scripts/lib/slang-compile.sh",
-  "find": "    _slang_emit_one_wgsl \"$slangc\" \"$src_file\" \"$out_name\" \"$dst_rel\" \"$slangc_version\" || rc=$?",
-  "replace": "    _slang_emit_one_wgsl \"$slangc\" \"$src_file\" \"$out_name\" \"$dst_rel\" \"$slangc_version\"",
+  "find": "  wait \"${_SLANG_WINDOW_PIDS[index]}\" || rc=$?",
+  "replace": "  wait \"${_SLANG_WINDOW_PIDS[index]}\"",
   "test": "bash linux/scripts/tests/test-slang-compile.sh",
-  "why": "the helper reports its outcome as a return code, so the call must be guarded: unguarded, the caller's set -e kills the whole run on the first failed emit instead of collecting it"
+  "why": "a command reports its outcome as its status, so the wait must be guarded: unguarded, the caller's set -e kills the whole run on the first failed emit instead of collecting it"
  },
  {
   "id": "lib.slang-version-floor",
@@ -78,5 +78,13 @@
   "replace": "  if false; then",
   "test": "bash linux/scripts/tests/test-slang-compile.sh",
   "why": "the image's pinned slangc must win over the Vulkan SDK's older one"
+ },
+ {
+  "id": "lib.slang-compiles-side-by-side",
+  "target": "linux/scripts/lib/slang-compile.sh",
+  "find": "  while ((index - _SLANG_WINDOW_NEXT >= _SLANG_WINDOW_SIZE)); do _slang_compile_window_take; done",
+  "replace": "  while ((index > _SLANG_WINDOW_NEXT)); do _slang_compile_window_take; done",
+  "test": "bash linux/scripts/tests/test-slang-compile.sh",
+  "why": "a pull request waits for 300 entry points; one after another they take a core and leave the others idle"
  }
 ]

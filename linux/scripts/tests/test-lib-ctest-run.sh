@@ -248,4 +248,28 @@ lc_reset
 lc_call out rc "${LIB}" 'TEST_TIER=fast ctest_run_main'
 t_assert_eq "1" "${rc}" "a tier that does not exist must not run everything as if nothing was wrong"
 
+t_case "--share needs K/N, and leaves no room for a second -I"
+lc_expect 1 "--share needs K/N with K from 1 to N, got: 3/2" "${LIB}" 'ctest_run_main --share 3/2'
+lc_expect 1 "--share needs K/N with K from 1 to N, got: 0/2" "${LIB}" 'ctest_run_main --share 0/2'
+lc_expect 1 "so does the -I after --" "${LIB}" 'ctest_run_main --share 1/2 -- -I 1,,2'
+
+t_case "real ctest: the shares run every test once behind the same filters, and the slowest test starts first"
+t_needs ctest command -v ctest
+printf 'keep Gpu.Skipped # 50 s\nGst.Noisy # 90 s\n' > "${_work}/scripts/nightly-tests.txt"
+git -C "${_work}" init -q 2>/dev/null
+printf 'Skipped Noisy\n' > "${_work}/names.cpp"
+git -C "${_work}" add names.cpp
+# _started <flags>: the tests in the order ctest started them.
+_started() { _real "$1" | sed -n 's/^ *Start *[0-9]*: //p' | paste -sd' '; }
+_fresh() { find "${_work}/real/Testing" -name CTestCostData.txt -delete 2>/dev/null; }
+_fresh
+t_assert_eq "Gpu.Disabled Gst.Noisy" "$(_started '--share 1/2')"
+t_assert_eq "Gpu.Ran Gpu.Skipped" "$(_started '--share 2/2')"
+t_assert_eq "Gst.Noisy" "$(_started '--share 1/2 --ctest-exclude "Skipped|Disabled"')" "numbers count what the exclusion leaves"
+t_assert_eq "Gpu.Ran" "$(CTEST_SHARE=2/2 _started '-- -E "Skipped|Disabled"')" "and what a filter after -- leaves"
+_fresh
+t_assert_eq "Gst.Noisy Gpu.Skipped Gpu.Ran" "$(_started '--jobs 2 --ctest-exclude Disabled')"
+_fresh
+t_assert_eq "Gpu.Ran Gpu.Skipped Gst.Noisy" "$(_started '--ctest-exclude Disabled')" "one at a time there is nothing to gain"
+
 t_summary

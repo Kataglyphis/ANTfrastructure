@@ -5,6 +5,7 @@
 
 import argparse
 import io
+import json
 import os
 import re
 import subprocess
@@ -15,6 +16,7 @@ from pathlib import Path
 DEFAULT_LIST = "scripts/nightly-tests.txt"
 SOURCES = ("*.c", "*.cc", "*.cpp", "*.cxx", "*.h", "*.hpp", "*.rs", "*.py", "*CMakeLists.txt", "*.cmake")
 NAME = re.compile(r"[\w./:\[\]-]+")
+SECONDS = re.compile(r"(\d+(?:\.\d+)?) s\b")
 
 
 def read_list(path: Path) -> tuple[list[str], list[str]]:
@@ -34,6 +36,31 @@ def read_list(path: Path) -> tuple[list[str], list[str]]:
             raise ValueError(f"{path}:{number}: {words[0]} is there twice")
         target.append(words[0])
     return nightly, kept
+
+
+def read_seconds(path: Path) -> dict[str, float]:
+    """What the comment behind a listed test says it takes."""
+    found: dict[str, float] = {}
+    for line in path.read_text(encoding="utf-8").splitlines():
+        test, _, comment = line.partition("#")
+        if test.split() and (seconds := SECONDS.match(comment.strip())):
+            found[test.split()[-1]] = float(seconds[1])
+    return found
+
+
+def share_of(tests: list[str], seconds: dict[str, float], number: int, count: int) -> list[int]:
+    """One share's places in tests, from 1: a listed test goes where the least time is, the others go round in turn."""
+    load = [0.0] * count
+    shares: list[list[int]] = [[] for _ in range(count)]
+    listed = [place for place, test in enumerate(tests, 1) if test in seconds]
+    for place in sorted(listed, key=lambda place: -seconds[tests[place - 1]]):
+        lightest = load.index(min(load))
+        load[lightest] += seconds[tests[place - 1]]
+        shares[lightest].append(place)
+    lightest_first = sorted(range(count), key=load.__getitem__)
+    for turn, place in enumerate(place for place, test in enumerate(tests, 1) if test not in seconds):
+        shares[lightest_first[turn % count]].append(place)
+    return sorted(shares[number - 1])
 
 
 def own_name(test: str) -> str:
@@ -82,6 +109,9 @@ def main() -> int:
     actions = parser.add_subparsers(dest="action", required=True)
     skip = actions.add_parser("skip", help="print what TEST_TIER makes this runner leave out, one argument per line")
     skip.add_argument("runner", choices=("ctest", "cargo", "pytest"))
+    share = actions.add_parser("share", help="read ctest --show-only=json-v1 and print the -I value of share K of N, which take equally long")
+    share.add_argument("share", metavar="K/N")
+    actions.add_parser("costs", help="print the list's seconds as ctest's CTestCostData.txt, so that the slowest tests start first")
     actions.add_parser("check", help="fail when the list names a test that no source has")
     slow = actions.add_parser("slow", help="name the slow tests of JUnit reports that the list does not have")
     slow.add_argument("reports", nargs="+", type=Path)
@@ -104,6 +134,18 @@ def main() -> int:
             return 0
         if lost := unknown(root, [*nightly, *kept]):
             raise ValueError(f"{args.list.as_posix()} names tests that no source has: {', '.join(lost)}")
+        seconds = read_seconds(path) if path.is_file() else {}
+        if args.action == "costs":
+            for test, cost in seconds.items():
+                print(f"{test} 1 {cost:g}")
+        if args.action == "share":
+            number, count = (int(word) for word in args.share.split("/"))
+            places = share_of([test["name"] for test in json.load(sys.stdin)["tests"]], seconds, number, count)
+            # Without a number ctest would run every test.
+            if not places:
+                raise ValueError(f"share {args.share} has no test")
+            # Start, end and stride 0: only the numbered tests.
+            print("0,0,0," + ",".join(map(str, places)))
         if args.action == "skip" and tier == "quick":
             print(f"Quick tests: {len(nightly)} slow one(s) wait for the nightly run ({args.list.as_posix()})", file=sys.stderr)
             for argument in skip_arguments(args.runner, nightly):

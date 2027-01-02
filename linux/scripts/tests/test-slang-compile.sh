@@ -18,6 +18,16 @@ while [ $# -gt 0 ]; do
   case "$1" in -o) _out="$2"; shift 2 ;; *) shift ;; esac
 done
 [ "${FAKE_SLANGC_RC:-0}" -ne 0 ] && exit "${FAKE_SLANGC_RC}"
+# Waits until FAKE_SLANGC_TOGETHER of them run, so a driver that starts one at a time fails here.
+if [ -n "${FAKE_SLANGC_TOGETHER:-}" ]; then
+  touch "${_out}.running"
+  for _ in {1..100}; do
+    [ "$(find "${_out%/*}" -name '*.running' | wc -l)" -ge "${FAKE_SLANGC_TOGETHER}" ] && break
+    sleep 0.1
+  done
+  [ "$(find "${_out%/*}" -name '*.running' | wc -l)" -eq "${FAKE_SLANGC_TOGETHER}" ] || exit 7
+fi
+case "${_out}" in *"${FAKE_SLANGC_FAILS:-no such entry}"*) echo "error in ${_out##*/}"; exit 1 ;; esac
 cat "${FAKE_WGSL_PAYLOAD}" > "${_out}"
 FAKE
 chmod +x "${_work}/bin/slangc"
@@ -287,6 +297,45 @@ unset FAKE_SPIRV_VAL_RC
 t_assert_eq "1" "${_rc_v}"
 t_assert_contains "${_out}" "Invariant Position"
 t_assert_eq "absent" "$(if [ -f "${_spv}" ]; then echo present; else echo absent; fi)" "the next run must compile it again"
+
+# $1... = the entry points of main.slang
+_entries_manifest() {
+  python3 - "${_work}/manifest.json" "$@" <<'PY'
+import json
+import sys
+
+rows = [{"file": "main.slang", "entry": entry, "stage": "vertex", "targets": ["wgsl"]} for entry in sys.argv[2:]]
+with open(sys.argv[1], "w", encoding="utf-8") as handle:
+    json.dump({"manifest": rows, "wgslMap": [], "minSlangcVersionForWgsl": "2026.8"}, handle)
+PY
+}
+
+t_case "as many slangc run at once as the machine takes, and the log keeps the manifest's order"
+_reset
+_entries_manifest one two three
+export SLANG_COMPILE_JOBS=3 FAKE_SLANGC_TOGETHER=3
+_run
+t_assert_eq "0" "${_rc_v}" "${_out}"
+t_assert_eq "one two three" "$(sed -n 's/.*Compiling main.slang (\([a-z]*\) .*/\1/p' <<< "${_out}" | paste -sd' ')"
+t_assert_contains "${_out}" "3 SPIR-V/WGSL artifact(s)"
+_reset
+export SLANG_COMPILE_JOBS=1 FAKE_SLANGC_TOGETHER=1
+_entries_manifest one
+_run
+t_assert_eq "0" "${_rc_v}" "one at a time still compiles: ${_out}"
+unset SLANG_COMPILE_JOBS FAKE_SLANGC_TOGETHER
+
+t_case "one failed entry point among others is named with its output, and fails the run"
+_reset
+_entries_manifest one two three
+export SLANG_COMPILE_JOBS=2 FAKE_SLANGC_FAILS=main.two
+_run
+unset SLANG_COMPILE_JOBS FAKE_SLANGC_FAILS
+t_assert_eq "1" "${_rc_v}"
+t_assert_contains "${_out}" "error in main.two.wgsl"
+t_assert_contains "${_out}" "Slang compilation failed for 1 entry point(s):
+  ${_work}/shaders/main.slang (two -> wgsl)"
+t_assert_ok test -f "${_work}/shaders/build/wgsl/main.three.wgsl"
 
 t_case "a module that is not SPIR-V fails the pass"
 printf 'not spirv' > "${_work}/bad.spv"

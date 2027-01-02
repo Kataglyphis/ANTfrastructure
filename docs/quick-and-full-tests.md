@@ -28,6 +28,7 @@ keep GoldenRender.PathTracingPassesTheWhiteFurnaceTest  # 285 s: the one check o
 - A name alone runs only in the full tests.
 - `keep` marks a slow test that stays in the quick ones. Say why.
 - A test belongs on the list when it takes over 30 seconds on a CI runner.
+- Put the seconds first in the comment, as in `# 417 s`. The shares below and the start order of `ctest` go by them.
 
 | Runner | A name looks like |
 | --- | --- |
@@ -60,6 +61,18 @@ CTEST_RUN_TEST_MB=3000     # the most memory one test takes; 2000 without it
 ```
 
 A number instead of `auto`, or a `-j` after `--`, still wins. Without any of them `ctest` runs the tests one after another.
+
+## Share the tests between jobs
+
+Several jobs can each run a share of the same tests, so a change waits only for the longest share:
+
+```bash
+run-ctest.sh --share 1/2   # the other job runs --share 2/2
+```
+
+- Listed tests are spread so that every share takes equally long. The other tests go round in turn.
+- Every test runs in exactly one share, behind the same filters. A share without a test fails.
+- With `--jobs`, a fresh build tree starts its slowest tests first, so none of them is left running alone at the end.
 
 ## Keep the list right
 

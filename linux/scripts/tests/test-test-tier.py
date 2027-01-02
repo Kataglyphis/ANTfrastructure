@@ -3,6 +3,7 @@
 # SPDX-License-Identifier: MIT
 """test_tier.py: the list, what each runner is told to leave out, a renamed test and the slow tests nobody listed."""
 
+import json
 import os
 import re
 import subprocess
@@ -35,13 +36,13 @@ class TestTierTests(unittest.TestCase):
     def write(self, text: str) -> None:
         (self.root / "scripts/nightly-tests.txt").write_text(text, encoding="utf-8")
 
-    def run_script(self, *arguments: str, tier: str | None = "quick") -> subprocess.CompletedProcess[str]:
+    def run_script(self, *arguments: str, tier: str | None = "quick", stdin: str = "") -> subprocess.CompletedProcess[str]:
         env = {key: value for key, value in os.environ.items() if not key.startswith("TEST_TIER")}
         if tier is not None:
             env["TEST_TIER"] = tier
         return subprocess.run(
             [sys.executable, "-I", str(SCRIPT), "--root", str(self.root), *arguments],
-            capture_output=True, text=True, env=env, check=False,
+            capture_output=True, text=True, env=env, check=False, input=stdin,
         )  # fmt: skip
 
     def test_each_runner_leaves_out_the_listed_tests_and_runs_the_kept_one(self) -> None:
@@ -89,6 +90,39 @@ class TestTierTests(unittest.TestCase):
         self.assertEqual(self.run_script("slow", str(report)).stdout.splitlines(), ["Suite.New  # 40 s"])
         shorter = self.run_script("slow", "--over", "20", str(report)).stdout.splitlines()
         self.assertEqual(shorter, ["Suite.New  # 40 s", "Suite.Fast  # 29 s"])
+
+    def shares(self, tests: list[str], count: int) -> list[list[str]]:
+        listing = json.dumps({"tests": [{"name": test} for test in tests]})
+        shares = []
+        for number in range(1, count + 1):
+            result = self.run_script("share", f"{number}/{count}", stdin=listing)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertEqual(result.stdout[:6], "0,0,0,", "start, end and stride 0: ctest runs the numbered tests alone")
+            shares.append([tests[int(place) - 1] for place in result.stdout.split(",")[3:]])
+        return shares
+
+    def test_shares_take_equally_long_and_cover_every_test_once(self) -> None:
+        self.write("keep Suite.AlwaysRuns  # 100.5 s: the worst fault\nSuite.Slow_1  # 60 s\ntests::a_slow_one  # 40 s\n")
+        quick = [f"Quick.Test_{number}" for number in range(5)]
+        tests = [*quick[:2], "Suite.Slow_1", *quick[2:], "tests::a_slow_one", "Suite.AlwaysRuns"]
+        # Every second test would put all 200 seconds into the same half.
+        first, second = self.shares(tests, 2)
+        self.assertEqual(first, ["Quick.Test_1", "Quick.Test_3", "Suite.AlwaysRuns"])
+        self.assertEqual(second, ["Quick.Test_0", "Suite.Slow_1", "Quick.Test_2", "Quick.Test_4", "tests::a_slow_one"])
+        self.assertEqual(sorted(test for share in self.shares(tests, 3) for test in share), sorted(tests))
+
+    def test_without_seconds_the_shares_take_turns(self) -> None:
+        (self.root / "scripts/nightly-tests.txt").unlink()
+        self.assertEqual(self.shares(["a", "b", "c"], 2), [["a", "c"], ["b"]])
+
+    def test_a_share_without_a_test_fails(self) -> None:
+        result = self.run_script("share", "2/2", stdin='{"tests": [{"name": "a"}]}')
+        self.assertEqual((result.returncode, result.stdout), (1, ""))
+        self.assertIn("share 2/2 has no test", result.stderr)
+
+    def test_costs_are_what_the_list_says(self) -> None:
+        self.write("keep Suite.AlwaysRuns  # 100.5 s: why\nSuite.Slow_1  # slow\ntests::a_slow_one  # 40 s\n")
+        self.assertEqual(self.run_script("costs").stdout.splitlines(), ["Suite.AlwaysRuns 1 100.5", "tests::a_slow_one 1 40"])
 
 
 if __name__ == "__main__":
