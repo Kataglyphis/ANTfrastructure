@@ -1960,10 +1960,10 @@ A C++ consumer's clang debug lane with coverage, measured in two fresh container
 | none | 1,688 MiB | 574 of 586 |
 | 1,200 MiB | 1,229 MiB | 0 of 586 |
 
-`dump_compiler_cache_stats` reads exact sizes from `sccache --show-stats --stats-format json`.
-The text report rounds them to whole GiB. A cache within 10 % of its cap that served under half
+`dump_compiler_cache_stats` reads exact sizes. A cache within 10 % of its cap that served under half
 the requests prints `cache full (… of … MiB)` and `the cap is below this build's working set`.
-It no longer prints `cache may be dead` then.
+
+Rust objects also miss when a `CARGO_*` variable changes. The launcher drops `versions.env`'s tool pins.
 
 The fix is a cap above the working set. Run the lane once uncapped, read `Cache size`, and add
 headroom. A higher zstd level does not close such a gap: level 12 saved 7 % on that lane. The
