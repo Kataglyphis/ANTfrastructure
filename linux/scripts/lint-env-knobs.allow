@@ -473,3 +473,5 @@ MUTATION_MIRROR
 FAKE_RESOLVED
 # Not an operator switch: the stub installer test-python-app-flet-client.sh writes fails with it, for the refused bundle.
 INSTALLER_FAILS
+# Not an operator switch: cargo sets it for every rustc call; sccache-launcher.sh reads it to drop the tool pins for Rust only.
+CARGO_PKG_NAME

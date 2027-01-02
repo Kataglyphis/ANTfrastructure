@@ -32,7 +32,7 @@
   "why": "a test that must stay in the quick tier would leave it"
  },
  {
-  "id": "tier.shares-balance-by-time",
+  "id": "lib.test-tier-shares-balance-by-time",
   "target": "linux/scripts/test_tier.py",
   "find": "        load[lightest] += seconds[tests[place - 1]]",
   "replace": "        load[lightest] += 0",
@@ -40,7 +40,7 @@
   "why": "without the sum every slow test lands in the first share, and a pull request waits for that one"
  },
  {
-  "id": "tier.empty-share-fails",
+  "id": "lib.test-tier-empty-share-fails",
   "target": "linux/scripts/test_tier.py",
   "find": "    if not places:",
   "replace": "    if False:",
