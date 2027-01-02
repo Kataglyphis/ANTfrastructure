@@ -81,17 +81,18 @@ class HappyPathTest(FixtureTest):
         self.assertNotIn("upstream.pth", {path.name for path in prepared.files})
         self.assertIn("A disposable GenAI summary.\n\nLicense: Apache-2.0", prepared.notes)
 
-    def test_embedding_has_neither_packages_nor_a_loose_checkpoint(self) -> None:
-        fixture = self.fixture(variant="embedding", version=2)
-        prepared = fixture.prepare()
-        self.assertEqual(
-            {path.name for path in prepared.files},
-            {
-                "demo-cpu.tar.xz", "demo.LICENSE", "demo.NOTICE", "demo.model.json",
-                "demo.contract.tar.gz", "SHA256SUMS",
-            },
-        )
-        self.assertIn("A disposable embedding summary.\n\nLicense: Apache-2.0", prepared.notes)
+    def test_an_archive_kind_has_neither_packages_nor_a_loose_checkpoint(self) -> None:
+        for variant in ("embedding", "recognition"):
+            with self.subTest(variant=variant), tempfile.TemporaryDirectory() as temporary:
+                prepared = Fixture(Path(temporary) / "checkout", "model", variant, version=2).prepare()
+                self.assertEqual(
+                    {path.name for path in prepared.files},
+                    {
+                        "demo-cpu.tar.xz", "demo.LICENSE", "demo.NOTICE", "demo.model.json",
+                        "demo.contract.tar.gz", "SHA256SUMS",
+                    },
+                )
+                self.assertIn(f"A disposable {variant} summary.\n\nLicense: Apache-2.0", prepared.notes)
 
     def test_asset_payload_credit_and_notes(self) -> None:
         fixture = self.fixture(kind="asset", variant="asset", version=2)
@@ -154,8 +155,8 @@ class IdentityTest(FixtureTest):
         fixture.update_spec(lambda spec: spec.__setitem__("release", 4))
         self.assertEqual(fixture.item().version, 4)
 
-    def test_genai_and_embedding_require_a_matching_integer_release(self) -> None:
-        for variant, value in product(("genai", "embedding"), (None, True, 2, "1")):
+    def test_every_kind_but_a_detector_requires_a_matching_integer_release(self) -> None:
+        for variant, value in product(("genai", "embedding", "recognition"), (None, True, 2, "1")):
             with self.subTest(variant=variant, value=value), tempfile.TemporaryDirectory() as temporary:
                 fixture = Fixture(Path(temporary) / "checkout", "model", variant)
                 fixture.update_spec(partial(set_or_pop, key="release", value=value))

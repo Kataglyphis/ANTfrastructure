@@ -4,7 +4,7 @@
   "target": "shared/python/release_data_item.py",
   "find": "if kind != \"detection\" and \"release\" not in spec:",
   "replace": "if False:",
-  "test": "python3 shared/python/tests/test_release_data_item.py IdentityTest.test_genai_and_embedding_require_a_matching_integer_release",
+  "test": "python3 shared/python/tests/test_release_data_item.py IdentityTest.test_every_kind_but_a_detector_requires_a_matching_integer_release",
   "why": "A model without its release number could be published under any tag."
  },
  {
