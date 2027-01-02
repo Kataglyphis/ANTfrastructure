@@ -1900,7 +1900,7 @@ each key holds one entry.
 GitHub's own eviction removes the least recently used entry of the whole repository, not of
 the key. BeschleunigerBallett reached 11.2 GB and OxidANT 12.4 GB. Ballett's TSan
 job then restored nothing: its only entry had been evicted, while two stale x64
-duplicates, read more recently, survived. A scheduled clean-up would come too
+duplicates, read more recently, survived. A scheduled clean-up comes too
 late: GitHub evicts when a save passes the quota.
 
 The saving job needs `actions: write`. A cache is stored
