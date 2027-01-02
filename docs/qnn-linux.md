@@ -52,6 +52,16 @@ three canaries: the `include/QNN/QnnInterface.h` anchor, `libQnnCpu.so` under
 `QNN_OP_STFT` in `QnnOpDef.h` — the QNN API 2.25+ marker ORT has needed since
 1.29.
 
+### Only our part is unpacked
+
+The zip holds the SDK for every platform: 7.5 GB once unpacked, most of it for Windows, Android and
+Python. `/tmp` is memory in the media stage, and LiteRT and TVM unpack at the same time. So
+`resolve_qnn_sdk` takes only `include/`, `lib/${QNN_SDK_LINUX_LIBDIR}/`, `lib/hexagon-v*/`,
+`sdk.yaml`, where the plugin EP reads the SDK's version, and the licences: about 1 GB. A zip that
+lacks one of them stops the build. A build that needs another part adds its pattern there.
+
+### One query for the runtime libraries
+
 Staging and the CPU artifact verifier share the shallow regular-library query in
 `qnn-sdk.sh`. Staging keeps its `*.so*` pattern; verification keeps `libQnn*.so`.
 Nested files and symlinks do not satisfy that query. The verifier imports the

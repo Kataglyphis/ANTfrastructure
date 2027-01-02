@@ -62,5 +62,21 @@
   "replace": "",
   "test": "bash linux/scripts/tests/test-qnn-community-zip.sh",
   "why": "a half-written download would sit in the shared cache mount for the next stage"
+ },
+ {
+  "id": "lib.qnn-unpacks-only-our-part",
+  "target": "linux/scripts/01-core/qnn-sdk.sh",
+  "find": " '*/include/*' \"*/lib/${QNN_SDK_LINUX_LIBDIR}/*\" '*/lib/hexagon-v*/*' '*/sdk.yaml' '*/LICENSE*' \\\n",
+  "replace": " \\\n",
+  "test": "bash linux/scripts/tests/test-qnn-community-zip.sh",
+  "why": "LiteRT and TVM each held 7.5 GB of Windows, Android and Python files in memory, and the arm64 media stage hung"
+ },
+ {
+  "id": "lib.qnn-missing-part-is-fatal",
+  "target": "linux/scripts/01-core/qnn-sdk.sh",
+  "find": "        || err \"QNN: the SDK zip did not unpack",
+  "replace": "        || warn \"QNN: the SDK zip did not unpack",
+  "test": "bash linux/scripts/tests/test-qnn-community-zip.sh",
+  "why": "an SDK without the Hexagon skeletons would ship an NPU backend that cannot start"
  }
 ]
