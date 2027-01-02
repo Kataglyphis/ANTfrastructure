@@ -82,7 +82,9 @@ resolve_qnn_sdk() {
     local extract_dir="${QNN_SDK_EXTRACT_DIR}"
     rm -rf "$extract_dir"
     mkdir -p "$extract_dir"
-    unzip -q -o "$zip" -d "$extract_dir"
+    # The zip holds every platform's SDK, and /tmp is memory in the media stage. docs/qnn-linux.md#only-our-part-is-unpacked
+    unzip -q -o "$zip" -d "$extract_dir" '*/include/*' "*/lib/${QNN_SDK_LINUX_LIBDIR}/*" '*/lib/hexagon-v*/*' '*/sdk.yaml' '*/LICENSE*' \
+        || err "QNN: the SDK zip did not unpack, or it lacks one of include/, lib/${QNN_SDK_LINUX_LIBDIR}/, lib/hexagon-v*/, sdk.yaml and LICENSE*"
 
     local anchor
     anchor="$(find "$extract_dir" -path '*/QNN/QnnInterface.h' -type f 2>/dev/null | head -1)" || true

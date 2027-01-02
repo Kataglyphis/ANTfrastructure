@@ -10,16 +10,23 @@ QNN_SDK_VERSION=
 QNN_SDK_ZIP_SHA256=
 QNN_SDK_EXTRACT_DIR=
 t_private_tmpdir
-# unzip is stubbed on PATH for the end-to-end case: it lays out the anchor header, the CPU backend and the STFT canary.
+# unzip is stubbed on PATH for the end-to-end case: of an SDK with every platform in it, it lays out what the patterns ask for.
 mkdir -p "${TMPDIR}/bin"
 cat > "${TMPDIR}/bin/unzip" <<'UNZIP'
 #!/usr/bin/env bash
-# unzip -q -o <zip> -d <dir>: the extract dir is the fifth argument.
-root="$5/qairt/2.51.1.261002"
-mkdir -p "${root}/include/QNN" "${root}/lib/aarch64-oe-linux-gcc11.2"
-: > "${root}/include/QNN/QnnInterface.h"
-printf 'QNN_OP_STFT\n' > "${root}/include/QNN/QnnOpDef.h"
-: > "${root}/lib/aarch64-oe-linux-gcc11.2/libQnnCpu.so"
+# unzip -q -o <zip> -d <dir> [pattern]...: like the real one, * also matches a slash and an unmatched pattern is status 11.
+root="$5"; shift 5
+declare -A hit=()
+for name in include/QNN/QnnInterface.h include/QNN/QnnOpDef.h lib/aarch64-oe-linux-gcc11.2/libQnnCpu.so lib/hexagon-v81/unsigned/libQnnHtpV81Skel.so sdk.yaml LICENSE.pdf \
+  bin/x86_64-linux-clang/qnn-net-run lib/aarch64-android/libQnnCpu.so lib/aarch64-windows-msvc/QnnCpu.dll lib/python/qti.py lib-safe/aarch64-oe-linux-gcc11.2/libQnnCpu.so docs/index.html; do
+  name="qairt/2.51.1.261002/${name}"; [ "${name##*/}" != "${UNZIP_LACKS:-}" ] || continue
+  for pattern in "${@:-*}"; do
+    # shellcheck disable=SC2053  # the pattern is meant to match
+    [[ "${name}" == ${pattern} ]] || continue
+    hit["${pattern}"]=1; mkdir -p "${root}/${name%/*}"; printf 'QNN_OP_STFT\n' > "${root}/${name}"
+  done
+done
+[ "${#hit[@]}" -ge "$#" ] || exit 11
 UNZIP
 chmod +x "${TMPDIR}/bin/unzip"
 
@@ -44,7 +51,7 @@ _run() {
   env -i PATH="${PATH}" TMPDIR="${TMPDIR}" FETCH_LOG="${FETCH_LOG}" FETCH_FAIL="${FETCH_FAIL:-}" \
     QNN_SDK_SOURCE="${QNN_SDK_SOURCE:-community}" QNN_SDK_CACHE_DIR="${QNN_SDK_CACHE_DIR:?}" \
     QNN_SDK_VERSION="${QNN_SDK_VERSION:-}" QNN_SDK_ZIP_SHA256="${QNN_SDK_ZIP_SHA256:-}" \
-    QNN_SDK_EXTRACT_DIR="${QNN_SDK_EXTRACT_DIR:-}" bash -c '
+    QNN_SDK_EXTRACT_DIR="${QNN_SDK_EXTRACT_DIR:-}" UNZIP_LACKS="${UNZIP_LACKS:-}" bash -c '
     set -u
     QNN_SDK_LINUX_LIBDIR=aarch64-oe-linux-gcc11.2
     '"$(_qnn_stubs)"'
@@ -124,6 +131,18 @@ for _layout in plain spaced; do
   t_assert_eq "zipbytes" "$(cat "${_cache}/qairt-2.51.1.261002.zip")" "the complete cache directory received the bytes"
   t_assert_eq "${_url} ${_zipsha} ${_cache}/qairt-2.51.1.261002.zip" "$(cat "${FETCH_LOG}")" "the downloader received complete arguments"
 done
+
+t_case "only what an arm64 Linux build reads is unpacked: the rest is 6 GB, and /tmp is memory in the media stage"
+t_assert_eq "LICENSE.pdf
+include/QNN/QnnInterface.h
+include/QNN/QnnOpDef.h
+lib/aarch64-oe-linux-gcc11.2/libQnnCpu.so
+lib/hexagon-v81/unsigned/libQnnHtpV81Skel.so
+sdk.yaml" "$(cd "${_extract}/qairt/2.51.1.261002" && find . -type f | sed 's#^\./##' | LC_ALL=C sort)"
+
+t_case "an SDK that lost a part stops the build instead of shipping without it"
+_out="$(UNZIP_LACKS=libQnnHtpV81Skel.so QNN_SDK_CACHE_DIR="${CACHE}" QNN_SDK_EXTRACT_DIR="${TMPDIR}/lacks" QNN_SDK_VERSION=2.51.1.261002 QNN_SDK_ZIP_SHA256="${_zipsha}" PATH="${TMPDIR}/bin:${PATH}" _run resolve_qnn_sdk "${DROP}")"
+t_assert_eq "rc=1" "${_out}"
 
 t_case "every QNN cache mount in the media stage is shared, so no stage waits on another's whole build (mutation)"
 _df="${TESTS_DIR}/../../Dockerfile.media"
