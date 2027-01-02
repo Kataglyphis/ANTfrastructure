@@ -61,6 +61,13 @@ _error_log_resolve() {
 }
 _error_log_resolve
 
+# sccache hashes every CARGO_* variable into a Rust object's key, so a new cargo-c in versions.env cost them all; cargo's own are CARGO_PKG_*.
+if [ -n "${CARGO_PKG_NAME:-}" ]; then
+  for _pin in $(env | sed -nE 's/^(CARGO_[A-Z0-9_]+_(VERSION|SHA256))=.*/\1/p'); do
+    case "${_pin}" in CARGO_PKG_*) ;; *) unset "${_pin}" ;; esac
+  done
+fi
+
 # sccache caches an emcc compile itself, so emcc's own clang call must not reach it again: docs/build-cache-tiers.md#emcc-and-em-behind-the-launcher
 case "${1##*/}" in
   emcc | em++ | emcc.py | em++.py) export EM_COMPILER_WRAPPER= ;;
