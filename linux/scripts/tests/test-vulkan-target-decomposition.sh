@@ -575,11 +575,12 @@ t_case "./vulkansdk gets the gcc and g++ on PATH by name, also through sudo, and
 _host="$(mktemp -d)"
 mkdir "${_host}/bin"
 for _c in gcc g++ ../vulkansdk; do t_write_exec_stub "${_host}/bin/${_c}"; done
-echo 'echo "during=$CC $CXX $1"' >> "${_host}/vulkansdk"
+echo 'echo "during=$CC $CXX $1 $2"' >> "${_host}/vulkansdk"
 for _sudo in "" _strict_sudo; do
   _seen="$(cd "${_host}" && PATH="${_host}/bin:${PATH}" JOBS=1 SUDO="${_sudo}" bash -c '
     set -euo pipefail; CC=cross-gcc CXX=cross-g++
     _vulkan_pkgconfig_use_host() { :; }; _vulkan_pkgconfig_restore() { :; }
+    _vulkan_prepare_sdk_sources() { echo "sources=${1##*/}"; }; _vulkan_build_host_generators() { echo "generators=${CC##*/}"; }
     _strict_sudo() {
       local names n kept=(); IFS=, read -r -a names <<< "${1#--preserve-env=}"; shift
       for n in "${names[@]}"; do kept+=("${n}=${!n-}"); done
@@ -587,9 +588,45 @@ for _sudo in "" _strict_sudo; do
     }
     '"${_run_src}"'
     _vulkan_run_vulkansdk glslang; echo "after=${CC} ${CXX}"' 2>&1)"
-  t_assert_eq "during=${_host}/bin/gcc ${_host}/bin/g++ --skip-deps
+  t_assert_eq "during=${_host}/bin/gcc ${_host}/bin/g++ --skip-deps --skip-building
+sources=source
+generators=gcc
 after=cross-gcc cross-g++" "${_seen}" "SUDO='${_sudo}'"
 done
+
+t_case "only the two generators are built for the host, and a missing one stops the stage"
+_gen_src="$(t_fn_src "${VULKAN_SH}" _vulkan_build_host_generator)
+$(t_fn_src "${VULKAN_SH}" _vulkan_build_host_generators)"
+# _generators <tool that never appears>: a cmake that prints its builds and makes the tools.
+_generators() {
+  rm -rf "${_host}/src"
+  LOST="$1" JOBS=3 SUDO="" bash -c '
+    set -euo pipefail; eval "$1"; log() { :; }; warn() { echo "WARN $*"; }
+    cmake() {
+      if [ "$1" != --build ]; then case "$*" in *DirectX*COPY_GENERATED_SOURCES=ON*) echo "dxc copies" ;; esac; return 0; fi
+      echo "${2#"${SRC}/"} ${*:3}"
+      for t in generators/Release/bin/slang-bootstrap bin/clang-tblgen; do
+        [ "${t##*/}" = "${LOST}" ] || { mkdir -p "$2/${t%/*}"; printf "#!/bin/sh\n" > "$2/$t"; chmod +x "$2/$t"; }
+      done
+    }
+    SRC="$2"; _vulkan_build_host_generators "$2" && echo BUILT || echo STOPPED' _ "${_gen_src}" "${_host}/src" 2>&1
+}
+t_assert_eq "slang/build -j 3 --target all-generators
+dxc copies
+DirectXShaderCompiler/build -j 3 --target llvm-tblgen clang-tblgen
+BUILT" "$(_generators none)"
+t_assert_contains "$(_generators slang-bootstrap)" "STOPPED" "the target build would run an arm64 slang-bootstrap: exit 127"
+t_assert_contains "$(_generators clang-tblgen)" "no bin/clang-tblgen after the build"
+
+t_case "the checkouts get the vendor's own edits, which it makes only when it builds"
+mkdir -p "${_host}/co/shaderc/src/third_party" "${_host}/co/volk"
+printf 'import pathlib\npathlib.Path("fetched").touch()\n' > "${_host}/co/shaderc/update_shaderc_sources.py"
+printf 'install(x $<NOT:${SKIP_GLSLANG_INSTALL}>)\n' > "${_host}/co/shaderc/src/third_party/CMakeLists.txt"
+printf 'inc($<INSTALL_INTERFACE:include>)\n' > "${_host}/co/volk/CMakeLists.txt"
+bash -c 'set -euo pipefail; SUDO=""; eval "$1"; _vulkan_prepare_sdk_sources "$2"' _ "$(t_fn_src "${VULKAN_SH}" _vulkan_prepare_sdk_sources)" "${_host}/co"
+t_assert_eq "yes" "$([ -e "${_host}/co/shaderc/fetched" ] && echo yes)" "shaderc fetches its own third_party"
+t_assert_eq "install(x OFF)" "$(cat "${_host}/co/shaderc/src/third_party/CMakeLists.txt")"
+t_assert_eq 'inc($<INSTALL_INTERFACE:include/volk>)' "$(cat "${_host}/co/volk/CMakeLists.txt")"
 
 t_case "the prerequisites hold every package ./vulkansdk would install, as it runs with --skip-deps"
 # install_deps' Ubuntu list in SDK 1.4.370.0.
@@ -650,10 +687,10 @@ _rc=0; _out="$(_component /usr/bin/ccache)" || _rc=$?
 t_assert_eq "9" "${_rc}" "${_out}"
 t_assert_contains "${_out}" "ERR glslang-aarch64: the Vulkan component does not compile through /l/sccache-launcher.sh"
 
-t_case "the host SDK build exports the resolved launcher before ./vulkansdk runs"
+t_case "the host generators get the resolved launcher"
 _cross_src="$(sed -n '/^_build_vulkan_sdk_cross() {/,/^}/p' "${VULKAN_SH}")"
 t_assert_contains "${_cross_src}" "_vulkan_export_compiler_cache || return \$?
-    _vulkan_run_vulkansdk" "./vulkansdk's own cmake reads the launchers from the environment"
+    _vulkan_run_vulkansdk" "their cmake reads the launchers from the environment"
 _exported="$(bash -c '
   '"$(sed -n '/^_vulkan_export_compiler_cache() {/,/^}/p' "${VULKAN_SH}")"'
   log() { :; }; warn() { printf "WARN %s\n" "$*"; }

@@ -362,9 +362,41 @@
  {
   "id": "vulkan.sdk-skips-its-apt-install",
   "target": "linux/scripts/02-toolchain/vulkan.sh",
-  "find": "      ./vulkansdk --skip-deps -j",
-  "replace": "      ./vulkansdk -j",
+  "find": "      ./vulkansdk --skip-deps --skip-building -j",
+  "replace": "      ./vulkansdk --skip-building -j",
   "test": "bash linux/scripts/tests/test-vulkan-target-decomposition.sh",
   "why": "./vulkansdk then runs apt-get install without -y, and the SDK stage dies at its prompt"
+ },
+ {
+  "id": "vulkan.host-sdk-not-rebuilt",
+  "target": "linux/scripts/02-toolchain/vulkan.sh",
+  "find": "    ./vulkansdk --skip-deps --skip-building -j \"$JOBS\" \"$@\"\n  fi",
+  "replace": "    ./vulkansdk --skip-deps -j \"$JOBS\" \"$@\"\n  fi",
+  "test": "bash linux/scripts/tests/test-vulkan-target-decomposition.sh",
+  "why": "every foreign lane built the whole x86_64 SDK that the tarball already holds"
+ },
+ {
+  "id": "vulkan.host-generator-must-exist",
+  "target": "linux/scripts/02-toolchain/vulkan.sh",
+  "find": "  [ -x \"${src}/build/${tool}\" ] || { warn \"${src##*/}: no ${tool} after the build\"; return 1; }\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-vulkan-target-decomposition.sh",
+  "why": "without it the cross build runs a target binary and slang is lost from the image"
+ },
+ {
+  "id": "vulkan.shaderc-fetches-its-sources",
+  "target": "linux/scripts/02-toolchain/vulkan.sh",
+  "find": "  (cd \"${src}/shaderc\" && ${SUDO:-} python3 update_shaderc_sources.py) || return 1\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-vulkan-target-decomposition.sh",
+  "why": "--skip-building leaves shaderc without src/, and shaderc is a required component"
+ },
+ {
+  "id": "vulkan.dxc-generators-copy-sources",
+  "target": "linux/scripts/02-toolchain/vulkan.sh",
+  "find": "-DHLSL_COPY_GENERATED_SOURCES=ON -DLLVM_BUILD_TOOLS=OFF -DCLANG",
+  "replace": "-DLLVM_BUILD_TOOLS=OFF -DCLANG",
+  "test": "bash linux/scripts/tests/test-vulkan-target-decomposition.sh",
+  "why": "dxc compares its generated headers with the checkout, fails, and the SDK stage stops"
  }
 ]

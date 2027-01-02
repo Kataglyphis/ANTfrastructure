@@ -56,41 +56,30 @@ optional components cannot hide a failed loader, SPIRV-Tools or glslang build.
 The local decomposition suite checks command traces, counters, required failures
 and optional skips with stubbed CMake. It does not compile or inspect a real SDK.
 
+## The host SDK comes from the tarball
+
+LunarG's download already holds the finished x86_64 SDK. So `_vulkan_run_vulkansdk` calls
+`./vulkansdk --skip-building`, which only fetches the sources, and then builds the two
+things a cross build needs and no prefix ships: slang's generators and DXC's
+`llvm-tblgen` and `clang-tblgen`. Building that SDK again took most of a foreign SDK stage.
+`_vulkan_prepare_sdk_sources` repeats the edits the vendor makes to the shaderc and volk
+checkouts only when it builds; recheck them on every SDK bump.
+
 ## The host build must not inherit the cross pkg-config path
 
-`./vulkansdk` builds HOST (x86_64) tools, so `_vulkan_run_vulkansdk` names our GCC in
+The generators run on the build host, so `_vulkan_run_vulkansdk` names our GCC in
 `CC` and `CXX`: CMake alone pairs `/usr/bin/cc` with `/usr/bin/c++`, the distro's once
-apt unpacks `g++` again. pkg-config kept the cross path, which cost four components.
-
-`_vulkan_setup_cross_pkgconfig` builds a `PKG_CONFIG_LIBDIR` with the TARGET
-triplet FIRST, and the vulkansdk run is `sudo --preserve-env`'d with it intact:
-
-```
-Using cross pkg-config search path
-  /usr/aarch64-linux-gnu/lib/pkgconfig:/usr/lib/aarch64-linux-gnu/pkgconfig:...
-```
-
-So a host tool asking pkg-config for `xcb` was handed the aarch64 module, and
-`XCB_LIBRARY_DIRS=/usr/lib/aarch64-linux-gnu` became a `find_library` HINT that
-resolved to an absolute foreign path:
+apt unpacks `g++` again. It also swaps `PKG_CONFIG_LIBDIR` to the host half and restores
+the cross value afterwards. With the TARGET triplet first, a host tool that asked for
+`xcb` got an absolute path to the aarch64 library, and four components were lost:
 
 ```
 x86_64-linux-gnu-ld.bfd: /usr/lib/aarch64-linux-gnu/libxcb.so:
     error adding symbols: file in wrong format
 ```
 
-`vkcube` linked in the same run: `ld` skips an incompatible library found through
-`-l`, and cannot skip one handed to it as an absolute path. The x86_64 dev package
-was installed the whole time — this was search order, nothing else.
-
-`_vulkan_run_vulkansdk` now swaps `PKG_CONFIG_LIBDIR` to the host half for the
-duration of the host build and restores the cross value afterwards, exactly as it
-already did for the compilers. The host half is exported once by
-`_vulkan_setup_cross_pkgconfig` as `VULKAN_HOST_PKG_CONFIG_LIBDIR`, so the
-multiarch triplet is worked out in one place.
-
-With that fixed, nothing is skipped for being a cross lane, and nothing is
-skipped for the target arch either: the riscv64 `slang` skip is gone
+`_vulkan_setup_cross_pkgconfig` exports the host half once, as
+`VULKAN_HOST_PKG_CONFIG_LIBDIR`. Nothing is skipped for the target arch either
 ([below](#amd64-is-the-reference-all-three-arches-build-the-same-set)).
 
 `_VK_TARGET_COMPONENTS` is the table of what gets cross-built, one row per
@@ -413,7 +402,7 @@ run, and the lane died on exactly that:
 FAILED: [code=127] prelude/slang-cpp-host-prelude.h.cpp
 ```
 
-The host `./vulkansdk` run has already built them into
+The stage builds them for the host into
 `source/slang/build/generators/Release/bin`, so the cross configure is pointed
 there with `SLANG_GENERATORS_PATH`. `SLANG_SLANG_LLVM_FLAVOR=DISABLE` and
 `SLANG_ENABLE_DXIL=OFF` keep the same build from fetching x86_64 prebuilts.
@@ -422,14 +411,10 @@ there with `SLANG_GENERATORS_PATH`. `SLANG_SLANG_LLVM_FLAVOR=DISABLE` and
 Qt's own host tools — `moc`, `rcc`, `uic` — from the build host, which is what
 `QT_HOST_PATH=/usr` names.
 
-**dxc IS a row now (VK4, 2026-09-09), and what changed is the premise.** This
-paragraph used to say the Canadian cross had no host-built `clang-tblgen` to
-point at, "and no such binary exists on disk here". That was true only because
-the HOST list never named `dxc`. Naming it makes `./vulkansdk` clone and build
-DXC on x86_64 first, which is exactly what produces `build/bin/llvm-tblgen` and
-`build/bin/clang-tblgen` — the same shape slang's generators already have. The
-cost is real and worth stating: it is an LLVM-sized build, it now runs on every
-foreign lane, and the clone is `--recurse-submodules` with no `--depth`.
+For dxc the stage builds `build/bin/llvm-tblgen` and `build/bin/clang-tblgen` for the host,
+nothing else of DXC. `HLSL_COPY_GENERATED_SOURCES=ON` belongs to that build: without it the
+build compares its generated headers with the checkout and stops. The clone is
+`--recurse-submodules` with no `--depth`.
 
 What slang does is unrelated and unchanged: it fetches a prebuilt x86_64
 `_dxc_probe/dxc_v1.9.2602.tar.gz`, which is why its row keeps
