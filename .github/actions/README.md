@@ -446,9 +446,8 @@ Outputs: `docker-args`, `path`, `restored-key`.
 
 Save inputs:
 - `key`.
-- `enabled`: `auto`, the default, saves on pushes and scheduled runs on the default branch only. Pull
-  requests, dispatches and pushes to other branches (a release push to `main`) restore
-  the default branch's entry without spending quota.
+- `enabled`: `auto`, the default, saves on pushes, scheduled runs and dispatches on the default branch
+  only. Every other run restores the default branch's entry without spending quota.
 - `path`: the directory to save; the default is what restore prepared.
 - `token`: lists and deletes cache entries.
 
@@ -458,7 +457,7 @@ Before it saves, save deletes the key's entries from older runs on the same ref,
 so every key holds one entry. **The saving job needs `permissions: actions: write`**
 for that. Without it the step warns and saves anyway, and the superseded entries
 stay until GitHub's quota eviction, which can take another key's only entry. An
-empty or missing directory deletes nothing.
+empty or missing directory deletes nothing, and a cancelled job deletes and saves nothing.
 
 A repository has 10 GB of cache: budget one key per preset that is worth it, and see
 [`docs/build-cache-tiers.md`](../../docs/build-cache-tiers.md#keeping-the-compiler-cache-across-ci-runs).
